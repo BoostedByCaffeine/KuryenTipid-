@@ -13,6 +13,11 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -30,7 +35,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -48,8 +52,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -72,6 +74,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -82,6 +85,9 @@ import com.example.data.ApplianceItem
 import com.example.data.PowerProfile
 import com.example.data.UsagePattern
 import com.example.ui.Formatters
+import com.example.ui.components.ChunkyElevatedCard
+import com.example.ui.components.ChunkySwitch
+import com.example.ui.components.bouncingClickable
 import com.example.ui.theme.LocalKuryenTipidColors
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
@@ -90,6 +96,7 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.delay
 
 private data class QuickScanPreset(
     val label: String,
@@ -97,7 +104,9 @@ private data class QuickScanPreset(
     val watts: Double,
     val iconKey: String,
     val inverter: Boolean,
-    val profile: PowerProfile
+    val profile: PowerProfile,
+    val defaultHours: Double = 4.0,
+    val prefersMinutes: Boolean = false
 )
 
 private val scannerQuickChips = listOf(
@@ -107,7 +116,8 @@ private val scannerQuickChips = listOf(
         watts = 800.0,
         iconKey = ApplianceIcon.WIND.key,
         inverter = true,
-        profile = PowerProfile.InverterAircon()
+        profile = PowerProfile.InverterAircon(),
+        defaultHours = 8.0
     ),
     QuickScanPreset(
         label = "Rice Cooker",
@@ -115,15 +125,18 @@ private val scannerQuickChips = listOf(
         watts = 700.0,
         iconKey = ApplianceIcon.UTENSILS.key,
         inverter = false,
-        profile = PowerProfile.TwoStageThermal()
+        profile = PowerProfile.TwoStageThermal(),
+        defaultHours = 1.0
     ),
     QuickScanPreset(
-        label = "Kettle",
-        name = "Electric Kettle",
-        watts = 1500.0,
+        label = "Shower Heater",
+        name = "Shower Water Heater",
+        watts = 3500.0,
         iconKey = ApplianceIcon.DROPLETS.key,
         inverter = false,
-        profile = PowerProfile.Steady(1.0)
+        profile = PowerProfile.Steady(1.0),
+        defaultHours = 0.25,
+        prefersMinutes = true
     ),
     QuickScanPreset(
         label = "Stand Fan",
@@ -131,7 +144,8 @@ private val scannerQuickChips = listOf(
         watts = 65.0,
         iconKey = ApplianceIcon.FAN.key,
         inverter = false,
-        profile = PowerProfile.Steady(0.85)
+        profile = PowerProfile.Steady(0.85),
+        defaultHours = 10.0
     )
 )
 
@@ -146,7 +160,6 @@ fun WattageScannerScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val haptics = LocalHapticFeedback.current
-    val extendedColors = LocalKuryenTipidColors.current
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -172,10 +185,28 @@ fun WattageScannerScreen(
     var cameraRef by remember { mutableStateOf<Camera?>(null) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var confirmedCandidate by remember { mutableStateOf<ScanConfirmationCandidate?>(null) }
+    var showNoStickerEstimator by remember { mutableStateOf(false) }
+    var showFallbackPill by remember { mutableStateOf(false) }
 
+    val modelEntries = remember(context) { ModelNumberLookup.loadEntries(context) }
     val stabilizer = remember { ScannerStabilizer(requiredMatches = 2) }
     val scanModeRef = remember { mutableStateOf(scanMode) }
     val pausedRef = remember { AtomicBoolean(false) }
+
+    // Slide up the No-Sticker fallback pill if nothing locks within 3.5 seconds
+    LaunchedEffect(scanMode, confirmedCandidate, showNoStickerEstimator, hasCameraPermission) {
+        if (confirmedCandidate != null || showNoStickerEstimator) {
+            showFallbackPill = false
+        } else if (!hasCameraPermission) {
+            showFallbackPill = true
+        } else {
+            showFallbackPill = false
+            delay(3500L)
+            if (confirmedCandidate == null && !showNoStickerEstimator) {
+                showFallbackPill = true
+            }
+        }
+    }
 
     LaunchedEffect(scanMode) {
         scanModeRef.value = scanMode
@@ -183,9 +214,12 @@ fun WattageScannerScreen(
         statusMessage = null
     }
 
-    LaunchedEffect(confirmedCandidate) {
-        pausedRef.set(confirmedCandidate != null)
-        if (confirmedCandidate == null) {
+    LaunchedEffect(confirmedCandidate, showNoStickerEstimator) {
+        val paused = confirmedCandidate != null || showNoStickerEstimator
+        pausedRef.set(paused)
+        if (confirmedCandidate != null) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        } else if (!paused) {
             stabilizer.reset()
         }
     }
@@ -212,7 +246,7 @@ fun WattageScannerScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0A0A0A))
+            .background(Color(0xFF000000))
             .testTag("wattage_scanner_screen")
     ) {
         if (hasCameraPermission) {
@@ -305,6 +339,22 @@ fun WattageScannerScreen(
                                                                 } else {
                                                                     statusMessage = "Hold steady — verifying ${Formatters.watts(parsed.watts)} ($count/2)"
                                                                 }
+                                                            } else {
+                                                                // Seamless fallback: try PH model lookup on spec text
+                                                                val modelMatch = ModelNumberLookup.lookupInText(visionText.text, modelEntries)
+                                                                if (modelMatch != null) {
+                                                                    val (locked, count) = stabilizer.submit(
+                                                                        key = "mdl_${modelMatch.rawMatch}",
+                                                                        watts = modelMatch.watts
+                                                                    )
+                                                                    if (locked) {
+                                                                        pausedRef.set(true)
+                                                                        statusMessage = "Matched ${modelMatch.suggestedName}"
+                                                                        confirmedCandidate = modelMatch
+                                                                    } else {
+                                                                        statusMessage = "Found ${modelMatch.rawMatch} — verifying ($count/2)"
+                                                                    }
+                                                                }
                                                             }
                                                         }
                                                     }
@@ -313,6 +363,40 @@ fun WattageScannerScreen(
                                                     }
                                             }
                                             .addOnFailureListener {
+                                                imageProxy.close()
+                                            }
+                                    }
+
+                                    ScanMode.MODEL_NUMBER -> {
+                                        val mediaImage = imageProxy.image
+                                        if (mediaImage == null) {
+                                            imageProxy.close()
+                                            return@ThrottledAnalyzer
+                                        }
+                                        val inputImage = InputImage.fromMediaImage(
+                                            mediaImage,
+                                            imageProxy.imageInfo.rotationDegrees
+                                        )
+                                        textRecognizer.process(inputImage)
+                                            .addOnSuccessListener { visionText ->
+                                                if (!pausedRef.get()) {
+                                                    val modelMatch = ModelNumberLookup.lookupInText(visionText.text, modelEntries)
+                                                    if (modelMatch != null) {
+                                                        val (locked, count) = stabilizer.submit(
+                                                            key = "mdl_${modelMatch.rawMatch}",
+                                                            watts = modelMatch.watts
+                                                        )
+                                                        if (locked) {
+                                                            pausedRef.set(true)
+                                                            statusMessage = "Matched ${modelMatch.suggestedName}"
+                                                            confirmedCandidate = modelMatch
+                                                        } else {
+                                                            statusMessage = "Spotted ${modelMatch.rawMatch} — holding ($count/2)"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            .addOnCompleteListener {
                                                 imageProxy.close()
                                             }
                                     }
@@ -372,7 +456,7 @@ fun WattageScannerScreen(
 
             // Monochrome framing reticle overlay
             ScannerReticleOverlay(
-                isLabelMode = scanMode == ScanMode.SPEC_LABEL,
+                isWideLabel = scanMode != ScanMode.APPLIANCE,
                 modifier = Modifier.fillMaxSize()
             )
         } else {
@@ -408,14 +492,14 @@ fun WattageScannerScreen(
                 Spacer(modifier = Modifier.height(20.dp))
                 Button(
                     onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
-                    shape = MaterialTheme.shapes.medium,
+                    shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .height(56.dp)
                         .testTag("scanner_grant_permission_button")
                 ) {
                     Text(
@@ -426,102 +510,153 @@ fun WattageScannerScreen(
             }
         }
 
-        // Top Controls: Close + Mode Switcher + Torch Toggle
-        Row(
+        // Top Controls: Close + 3-Tier Mode Switcher + Torch Toggle
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp)
                 .align(Alignment.TopCenter),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0xCC0A0A0A),
-                border = BorderStroke(1.dp, Color(0xFF333333))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                IconButton(
-                    onClick = onClose,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("scanner_close_button")
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xCC111111)
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = stringResource(R.string.scanner_cd_close),
-                        tint = Color(0xFFFAFAFA)
-                    )
+                    IconButton(
+                        onClick = onClose,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("scanner_close_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.scanner_cd_close),
+                            tint = Color(0xFFFFFFFF)
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (torchEnabled) Color(0xFFFFFFFF) else Color(0xCC111111)
+                ) {
+                    IconButton(
+                        onClick = { torchEnabled = !torchEnabled },
+                        enabled = hasCameraPermission,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("scanner_torch_button")
+                    ) {
+                        Icon(
+                            imageVector = if (torchEnabled) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
+                            contentDescription = stringResource(R.string.scanner_cd_torch),
+                            tint = if (torchEnabled) Color(0xFF000000) else Color(0xFFFFFFFF)
+                        )
+                    }
                 }
             }
 
+            // 3-Mode Chunky Switcher: Spec Label | Appliance | Model No.
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0xCC0A0A0A),
-                border = BorderStroke(1.dp, Color(0xFF333333))
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xD9111111),
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(4.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     ScannerModePill(
                         label = stringResource(R.string.scanner_mode_label),
                         selected = scanMode == ScanMode.SPEC_LABEL,
                         onClick = { scanMode = ScanMode.SPEC_LABEL },
-                        modifier = Modifier.testTag("scanner_mode_label")
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("scanner_mode_label")
                     )
                     ScannerModePill(
                         label = stringResource(R.string.scanner_mode_appliance),
                         selected = scanMode == ScanMode.APPLIANCE,
                         onClick = { scanMode = ScanMode.APPLIANCE },
-                        modifier = Modifier.testTag("scanner_mode_appliance")
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("scanner_mode_appliance")
                     )
-                }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = if (torchEnabled) Color(0xFFFAFAFA) else Color(0xCC0A0A0A),
-                border = BorderStroke(1.dp, Color(0xFF333333))
-            ) {
-                IconButton(
-                    onClick = { torchEnabled = !torchEnabled },
-                    enabled = hasCameraPermission,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("scanner_torch_button")
-                ) {
-                    Icon(
-                        imageVector = if (torchEnabled) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
-                        contentDescription = stringResource(R.string.scanner_cd_torch),
-                        tint = if (torchEnabled) Color(0xFF0A0A0A) else Color(0xFFFAFAFA)
+                    ScannerModePill(
+                        label = stringResource(R.string.scanner_mode_model),
+                        selected = scanMode == ScanMode.MODEL_NUMBER,
+                        onClick = { scanMode = ScanMode.MODEL_NUMBER },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("scanner_mode_model")
                     )
                 }
             }
         }
 
-        // Bottom Guidance + 1-Tap Quick Chips
+        // Bottom Guidance + Smart 3.5s No-Sticker Fallback Pill + Quick Chips
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 16.dp)
                 .align(Alignment.BottomCenter),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            AnimatedVisibility(
+                visible = showFallbackPill,
+                enter = slideInVertically { it / 2 } + fadeIn(),
+                exit = slideOutVertically { it / 2 } + fadeOut()
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFFFFFFFF),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .bouncingClickable {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            showNoStickerEstimator = true
+                        }
+                        .testTag("scanner_no_sticker_fallback_pill")
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.scanner_fallback_pill),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color(0xFF000000),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+
             Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = Color(0xD90A0A0A),
-                border = BorderStroke(1.dp, Color(0xFF333333)),
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xD9111111),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
                     text = statusMessage ?: stringResource(
-                        if (scanMode == ScanMode.SPEC_LABEL) R.string.scanner_hint_label
-                        else R.string.scanner_hint_appliance
+                        when (scanMode) {
+                            ScanMode.SPEC_LABEL -> R.string.scanner_hint_label
+                            ScanMode.APPLIANCE -> R.string.scanner_hint_appliance
+                            ScanMode.MODEL_NUMBER -> R.string.scanner_hint_model
+                        }
                     ),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFFFAFAFA),
+                    color = Color(0xFFFFFFFF),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                 )
@@ -541,24 +676,25 @@ fun WattageScannerScreen(
                 ) {
                     scannerQuickChips.forEach { chip ->
                         Surface(
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                confirmedCandidate = ScanConfirmationCandidate(
-                                    suggestedName = chip.name,
-                                    watts = chip.watts,
-                                    sourceType = ScanSourceType.QUICK_PICK,
-                                    rawMatch = "${Formatters.watts(chip.watts)} PH preset",
-                                    iconKey = chip.iconKey,
-                                    supportsInverter = true,
-                                    isInverterDefault = chip.inverter,
-                                    suggestedProfile = chip.profile
-                                )
-                            },
-                            shape = MaterialTheme.shapes.small,
-                            color = Color(0xE6141414),
-                            border = BorderStroke(1.dp, Color(0xFF3A3A3A)),
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xE61C1C1E),
                             modifier = Modifier
                                 .defaultMinSize(minHeight = 48.dp)
+                                .bouncingClickable {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    confirmedCandidate = ScanConfirmationCandidate(
+                                        suggestedName = chip.name,
+                                        watts = chip.watts,
+                                        sourceType = ScanSourceType.QUICK_PICK,
+                                        rawMatch = "${Formatters.watts(chip.watts)} PH preset",
+                                        iconKey = chip.iconKey,
+                                        supportsInverter = true,
+                                        isInverterDefault = chip.inverter,
+                                        suggestedProfile = chip.profile,
+                                        defaultHoursPerDay = chip.defaultHours,
+                                        prefersMinutesInput = chip.prefersMinutes
+                                    )
+                                }
                                 .testTag("scanner_quick_chip_${chip.label}")
                         ) {
                             Row(
@@ -569,13 +705,24 @@ fun WattageScannerScreen(
                                 Text(
                                     text = "${chip.label} • ${Formatters.watts(chip.watts)}",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = Color(0xFFFAFAFA)
+                                    color = Color(0xFFFFFFFF)
                                 )
                             }
                         }
                     }
                 }
             }
+        }
+
+        // Guided No-Sticker Estimator Sheet
+        if (showNoStickerEstimator) {
+            NoStickerEstimatorSheet(
+                onDismiss = { showNoStickerEstimator = false },
+                onSelectCandidate = { guidedCandidate ->
+                    showNoStickerEstimator = false
+                    confirmedCandidate = guidedCandidate
+                }
+            )
         }
 
         // Confirmation Bottom Sheet
@@ -604,18 +751,20 @@ private fun ScannerModePill(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
-        color = if (selected) Color(0xFFFAFAFA) else Color.Transparent,
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) Color(0xFFFFFFFF) else Color.Transparent,
         modifier = modifier.defaultMinSize(minHeight = 44.dp)
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) Color(0xFF0A0A0A) else Color(0xFFD4D4D4)
+                color = if (selected) Color(0xFF000000) else Color(0xFFD4D4D4),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -623,19 +772,19 @@ private fun ScannerModePill(
 
 @Composable
 private fun ScannerReticleOverlay(
-    isLabelMode: Boolean,
+    isWideLabel: Boolean,
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier) {
-        val boxWidth = if (isLabelMode) size.width * 0.80f else size.width * 0.72f
-        val boxHeight = if (isLabelMode) size.height * 0.24f else size.width * 0.72f
+        val boxWidth = if (isWideLabel) size.width * 0.82f else size.width * 0.72f
+        val boxHeight = if (isWideLabel) size.height * 0.22f else size.width * 0.72f
         val left = (size.width - boxWidth) / 2f
         val top = (size.height - boxHeight) / 2f
         val right = left + boxWidth
         val bottom = top + boxHeight
         val corner = 32.dp.toPx()
-        val stroke = 2.5.dp.toPx()
-        val color = Color(0xFFFAFAFA)
+        val stroke = 3.dp.toPx()
+        val color = Color(0xFFFFFFFF)
 
         // Top-left
         drawLine(color, Offset(left, top), Offset(left + corner, top), stroke, StrokeCap.Round)
@@ -661,6 +810,7 @@ private fun ScanConfirmationSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val extendedColors = LocalKuryenTipidColors.current
+    val haptics = LocalHapticFeedback.current
 
     var name by remember(candidate) { mutableStateOf(candidate.suggestedName) }
     var wattsText by remember(candidate) {
@@ -676,14 +826,16 @@ private fun ScanConfirmationSheet(
         ScanSourceType.RATING_PLATE -> stringResource(R.string.scanner_badge_rating_plate)
         ScanSourceType.DOE_QR -> stringResource(R.string.scanner_badge_doe_qr)
         ScanSourceType.VISUAL_ESTIMATE -> stringResource(R.string.scanner_badge_visual)
+        ScanSourceType.MODEL_LOOKUP -> stringResource(R.string.scanner_badge_model_lookup)
+        ScanSourceType.GUIDED_ESTIMATE -> stringResource(R.string.scanner_badge_guided)
         ScanSourceType.QUICK_PICK -> stringResource(R.string.scanner_badge_quick_pick)
     }
 
     ModalBottomSheet(
         onDismissRequest = onRescan,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface
+        containerColor = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground
     ) {
         Column(
             modifier = Modifier
@@ -701,17 +853,17 @@ private fun ScanConfirmationSheet(
                 Text(
                     text = stringResource(R.string.scanner_confirm_title),
                     style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onBackground
                 )
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = extendedColors.accentLowContainer
                 ) {
                     Text(
                         text = sourceBadgeText,
                         style = MaterialTheme.typography.labelMedium,
                         color = extendedColors.accentLow,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }
             }
@@ -729,6 +881,7 @@ private fun ScanConfirmationSheet(
                 onValueChange = { name = it },
                 label = { Text(stringResource(R.string.field_appliance_name)) },
                 singleLine = true,
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("scanner_confirm_name")
@@ -748,21 +901,17 @@ private fun ScanConfirmationSheet(
                 } else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("scanner_confirm_watts")
             )
 
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, extendedColors.border),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            ChunkyElevatedCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -778,13 +927,9 @@ private fun ScanConfirmationSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Switch(
+                    ChunkySwitch(
                         checked = useInverterOrCycling,
-                        onCheckedChange = { useInverterOrCycling = it },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary
-                        )
+                        onCheckedChange = { useInverterOrCycling = it }
                     )
                 }
             }
@@ -795,16 +940,16 @@ private fun ScanConfirmationSheet(
             ) {
                 OutlinedButton(
                     onClick = onRescan,
-                    shape = MaterialTheme.shapes.medium,
+                    shape = RoundedCornerShape(18.dp),
                     border = BorderStroke(1.dp, extendedColors.border),
                     modifier = Modifier
                         .weight(1f)
-                        .height(52.dp)
+                        .height(56.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.scanner_rescan),
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                 }
 
@@ -815,16 +960,19 @@ private fun ScanConfirmationSheet(
                             wattsError = true
                             return@Button
                         }
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         val finalName = name.trim().ifEmpty { candidate.suggestedName }
                         val (inferredIcon, inferredProfile) = WattageParser.inferIconAndProfile(
                             finalName,
                             parsedWatts,
                             useInverterOrCycling
                         )
-                        val finalProfile = if (
-                            candidate.sourceType == ScanSourceType.QUICK_PICK &&
-                            useInverterOrCycling == candidate.isInverterDefault
-                        ) {
+                        val preserveCandidateProfile = (
+                            candidate.sourceType == ScanSourceType.QUICK_PICK ||
+                                candidate.sourceType == ScanSourceType.MODEL_LOOKUP ||
+                                candidate.sourceType == ScanSourceType.GUIDED_ESTIMATE
+                            ) && useInverterOrCycling == candidate.isInverterDefault
+                        val finalProfile = if (preserveCandidateProfile) {
                             candidate.suggestedProfile
                         } else {
                             inferredProfile
@@ -836,25 +984,29 @@ private fun ScanConfirmationSheet(
                                 name = finalName,
                                 watts = parsedWatts,
                                 quantity = 1,
-                                hoursPerDay = 4.0,
+                                hoursPerDay = candidate.defaultHoursPerDay,
                                 daysPerWeek = 7,
                                 isInverter = useInverterOrCycling,
                                 dutyCycle = 1.0,
                                 iconKey = if (candidate.iconKey != ApplianceIcon.PLUG.key) candidate.iconKey else inferredIcon,
                                 isEnabled = true,
                                 powerProfile = finalProfile,
-                                usagePattern = UsagePattern.DailyAverage(hoursPerDay = 4.0, daysPerWeek = 7)
+                                usagePattern = UsagePattern.DailyAverage(
+                                    hoursPerDay = candidate.defaultHoursPerDay,
+                                    daysPerWeek = 7
+                                ),
+                                prefersMinutesInput = candidate.prefersMinutesInput
                             )
                         )
                     },
-                    shape = MaterialTheme.shapes.medium,
+                    shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
                     modifier = Modifier
                         .weight(1.4f)
-                        .height(52.dp)
+                        .height(56.dp)
                         .testTag("scanner_continue_button")
                 ) {
                     Text(

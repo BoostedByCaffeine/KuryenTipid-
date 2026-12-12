@@ -7,8 +7,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,10 +21,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Group
@@ -65,11 +62,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -80,11 +77,14 @@ import com.example.scanner.WattageScannerScreen
 import com.example.ui.AppDestination
 import com.example.ui.KuryenTipidViewModel
 import com.example.ui.screens.AddApplianceSheet
+import com.example.ui.screens.HelpAndAiSheet
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.MeterCheckScreen
+import com.example.ui.screens.OnboardingSheet
 import com.example.ui.screens.RatesAndSplitScreen
 import com.example.ui.screens.ShareSummarySheet
 import com.example.ui.screens.SplashScreen
+import com.example.ui.screens.TipidSimulatorSheet
 import com.example.ui.theme.KuryenTipidTheme
 import com.example.ui.theme.LocalKuryenTipidColors
 import kotlinx.coroutines.delay
@@ -102,11 +102,15 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private sealed class NavTabIcon {
+    data class Vector(val selected: ImageVector, val unselected: ImageVector) : NavTabIcon()
+    data class Drawable(val selectedRes: Int, val unselectedRes: Int) : NavTabIcon()
+}
+
 private data class NavTabSpec(
     val destination: AppDestination,
     val labelRes: Int,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector,
+    val icon: NavTabIcon,
     val testTag: String
 )
 
@@ -114,25 +118,50 @@ private val navTabs = listOf(
     NavTabSpec(
         destination = AppDestination.HOME,
         labelRes = R.string.nav_home,
-        selectedIcon = Icons.Filled.Bolt,
-        unselectedIcon = Icons.Outlined.Bolt,
+        icon = NavTabIcon.Drawable(
+            selectedRes = R.drawable.ic_nav_home_filled,
+            unselectedRes = R.drawable.ic_nav_home_outlined
+        ),
         testTag = "nav_home"
     ),
     NavTabSpec(
         destination = AppDestination.RATES_AND_SPLIT,
         labelRes = R.string.nav_rates_split,
-        selectedIcon = Icons.Filled.Group,
-        unselectedIcon = Icons.Outlined.Group,
+        icon = NavTabIcon.Vector(
+            selected = Icons.Filled.Group,
+            unselected = Icons.Outlined.Group
+        ),
         testTag = "nav_rates_split"
     ),
     NavTabSpec(
         destination = AppDestination.METER_CHECK,
         labelRes = R.string.nav_meter_check,
-        selectedIcon = Icons.Filled.Speed,
-        unselectedIcon = Icons.Outlined.Speed,
+        icon = NavTabIcon.Vector(
+            selected = Icons.Filled.Speed,
+            unselected = Icons.Outlined.Speed
+        ),
         testTag = "nav_meter_check"
     )
 )
+
+@Composable
+private fun NavTabIconView(
+    tab: NavTabSpec,
+    selected: Boolean
+) {
+    val label = stringResource(tab.labelRes)
+    when (val icon = tab.icon) {
+        is NavTabIcon.Drawable -> Icon(
+            painter = painterResource(id = if (selected) icon.selectedRes else icon.unselectedRes),
+            contentDescription = label,
+            modifier = Modifier.size(22.dp)
+        )
+        is NavTabIcon.Vector -> Icon(
+            imageVector = if (selected) icon.selected else icon.unselected,
+            contentDescription = label
+        )
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -155,6 +184,8 @@ fun KuryenTipidApp(
     var scannedPrefillItem by remember { mutableStateOf<ApplianceItem?>(null) }
     var showScanner by rememberSaveable { mutableStateOf(false) }
     var showShareSheet by rememberSaveable { mutableStateOf(false) }
+    var showTipidSimulator by rememberSaveable { mutableStateOf(false) }
+    var showHelpAndAi by rememberSaveable { mutableStateOf(false) }
 
     val undoLabel = stringResource(R.string.snackbar_undo)
     val removedPrefix = stringResource(R.string.snackbar_removed_prefix)
@@ -194,47 +225,47 @@ fun KuryenTipidApp(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    LightningPercentMark()
+                                    KuryenTipidBrandMark()
                                     Text(
                                         text = stringResource(R.string.app_name),
                                         style = MaterialTheme.typography.headlineSmall,
-                                        color = MaterialTheme.colorScheme.onBackground
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             },
                             actions = {
-                                val (themeIcon, themeLabelRes) = when (uiState.themeMode) {
-                                    ThemeMode.LIGHT -> Icons.Outlined.LightMode to R.string.theme_light
-                                    ThemeMode.DARK -> Icons.Outlined.DarkMode to R.string.theme_dark
-                                    ThemeMode.SYSTEM -> Icons.Outlined.BrightnessAuto to R.string.theme_system
+                                val themeIcon = when (uiState.themeMode) {
+                                    ThemeMode.LIGHT -> Icons.Outlined.LightMode
+                                    ThemeMode.DARK -> Icons.Outlined.DarkMode
+                                    ThemeMode.SYSTEM -> Icons.Outlined.BrightnessAuto
                                 }
 
-                                Surface(
+                                IconButton(
                                     onClick = viewModel::cycleThemeMode,
-                                    shape = MaterialTheme.shapes.small,
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, extendedColors.border),
                                     modifier = Modifier
-                                        .defaultMinSize(minHeight = 48.dp)
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                         .testTag("theme_toggle_button")
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = themeIcon,
-                                            contentDescription = stringResource(R.string.cd_toggle_theme),
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Text(
-                                            text = stringResource(themeLabelRes),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = themeIcon,
+                                        contentDescription = stringResource(R.string.cd_toggle_theme),
+                                        tint = MaterialTheme.colorScheme.onBackground
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = { showHelpAndAi = true },
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .testTag("top_help_ai_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                                        contentDescription = stringResource(R.string.cd_open_help_ai),
+                                        tint = MaterialTheme.colorScheme.onBackground
+                                    )
                                 }
 
                                 IconButton(
@@ -251,13 +282,13 @@ fun KuryenTipidApp(
                                 }
                             }
                         )
-                        HorizontalDivider(thickness = 1.dp, color = extendedColors.border)
+                        HorizontalDivider(thickness = 0.5.dp, color = extendedColors.border)
                     }
                 },
                 bottomBar = {
                     if (!useNavigationRail) {
                         Column {
-                            HorizontalDivider(thickness = 1.dp, color = extendedColors.border)
+                            HorizontalDivider(thickness = 0.5.dp, color = extendedColors.border)
                             NavigationBar(
                                 containerColor = MaterialTheme.colorScheme.surface,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
@@ -269,12 +300,7 @@ fun KuryenTipidApp(
                                     NavigationBarItem(
                                         selected = selected,
                                         onClick = { currentDestination = tab.destination },
-                                        icon = {
-                                            Icon(
-                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                                contentDescription = stringResource(tab.labelRes)
-                                            )
-                                        },
+                                        icon = { NavTabIconView(tab = tab, selected = selected) },
                                         label = {
                                             Text(
                                                 text = stringResource(tab.labelRes),
@@ -311,12 +337,7 @@ fun KuryenTipidApp(
                                 NavigationRailItem(
                                     selected = selected,
                                     onClick = { currentDestination = tab.destination },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = stringResource(tab.labelRes)
-                                        )
-                                    },
+                                    icon = { NavTabIconView(tab = tab, selected = selected) },
                                     label = {
                                         Text(
                                             text = stringResource(tab.labelRes),
@@ -335,7 +356,7 @@ fun KuryenTipidApp(
                             }
                         }
                         VerticalDivider(
-                            thickness = 1.dp,
+                            thickness = 0.5.dp,
                             color = extendedColors.border,
                             modifier = Modifier.fillMaxHeight()
                         )
@@ -346,6 +367,7 @@ fun KuryenTipidApp(
                             AppDestination.HOME -> HomeScreen(
                                 uiState = uiState,
                                 onRatePillClick = { currentDestination = AppDestination.RATES_AND_SPLIT },
+                                onOpenTipidSimulator = { showTipidSimulator = true },
                                 onToggleEnabled = viewModel::toggleApplianceEnabled,
                                 onAdjustHours = viewModel::adjustApplianceHours,
                                 onSetHoursExact = viewModel::setApplianceHoursExact,
@@ -392,6 +414,7 @@ fun KuryenTipidApp(
                                 onApplyTrueRate = { lastBill, lastKwh ->
                                     viewModel.applyTrueRate(lastBill, lastKwh)
                                 },
+                                onDismissTrueRateCoach = viewModel::dismissTrueRateCoach,
                                 onToggleStandbyLoad = viewModel::toggleStandbyLoad,
                                 onSelectDiscount = viewModel::setDiscountType,
                                 onSplitModeChange = viewModel::setSplitMode,
@@ -413,6 +436,18 @@ fun KuryenTipidApp(
                                 onLastMonthChange = viewModel::updateLastMonthKwh,
                                 onThisMonthChange = viewModel::updateThisMonthKwh,
                                 onAdjustBillingDays = viewModel::adjustMeterBillingDays,
+                                onSaveToHistory = { viewModel.saveCurrentMeterCheckToHistory() },
+                                onDeleteHistoryEntry = viewModel::deleteMeterHistoryEntry,
+                                onCalibrateStandby = { recommended ->
+                                    viewModel.calibrateStandbyFromVariance(recommended)
+                                    coroutineScope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        snackbarHostState.showSnackbar(
+                                            message = "Standby load calibrated to ${recommended.toInt()} kWh/mo",
+                                            duration = SnackbarDuration.Short
+                                        )
+                                    }
+                                },
                                 onBackToHome = { currentDestination = AppDestination.HOME }
                             )
                         }
@@ -437,6 +472,8 @@ fun KuryenTipidApp(
                     editingItem = editingAppliance,
                     prefillItem = scannedPrefillItem,
                     members = uiState.members,
+                    seenPowerBehaviorCoach = uiState.seenPowerBehaviorCoach,
+                    onDismissPowerBehaviorCoach = viewModel::dismissPowerBehaviorCoach,
                     onDismiss = {
                         showApplianceSheet = false
                         editingApplianceId = null
@@ -481,6 +518,52 @@ fun KuryenTipidApp(
                 )
             }
 
+            if (showTipidSimulator) {
+                TipidSimulatorSheet(
+                    appliances = uiState.appliances,
+                    ratePerKwh = uiState.ratePerKwh,
+                    utilityPresetId = uiState.utilityPresetId,
+                    standbyLoadEnabled = uiState.standbyLoadEnabled,
+                    customStandbyKwh = uiState.customStandbyKwh,
+                    discountType = uiState.discountType,
+                    currentMonthlyBill = uiState.billSummary.totalMonthlyCost,
+                    onDismiss = { showTipidSimulator = false },
+                    onApplySimulation = { updatedHours ->
+                        viewModel.applyTipidSimulation(updatedHours)
+                    }
+                )
+            }
+
+            if (showHelpAndAi) {
+                HelpAndAiSheet(
+                    uiState = uiState,
+                    onDismiss = { showHelpAndAi = false },
+                    onAddSuggestedAppliance = { suggestedItem ->
+                        showHelpAndAi = false
+                        editingApplianceId = null
+                        scannedPrefillItem = suggestedItem
+                        showApplianceSheet = true
+                    },
+                    onReplayTutorial = {
+                        showHelpAndAi = false
+                        viewModel.replayOnboarding()
+                    },
+                    onSaveCustomApiKey = viewModel::saveCustomGeminiApiKey
+                )
+            }
+
+            // Skippable 3-step first-time onboarding sheet (shown once after splash)
+            if (splashElapsed && uiState.isHydrated && !uiState.hasCompletedOnboarding) {
+                OnboardingSheet(
+                    currentUtilityId = uiState.utilityPresetId,
+                    currentRate = uiState.ratePerKwh,
+                    onSkip = viewModel::skipOnboarding,
+                    onFinish = { preset, customRate, starterAppliances ->
+                        viewModel.completeOnboarding(preset, customRate, starterAppliances)
+                    }
+                )
+            }
+
             AnimatedVisibility(
                 visible = !splashElapsed || !uiState.isHydrated,
                 exit = fadeOut(animationSpec = tween(durationMillis = 260))
@@ -492,38 +575,19 @@ fun KuryenTipidApp(
 }
 
 @Composable
-private fun LightningPercentMark() {
-    val bgColor = MaterialTheme.colorScheme.primary
-    val fgColor = MaterialTheme.colorScheme.onPrimary
-
+private fun KuryenTipidBrandMark() {
     Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = bgColor,
-        modifier = Modifier.size(30.dp)
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.size(32.dp)
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            drawCircle(
-                color = fgColor,
-                radius = w * 0.11f,
-                center = Offset(w * 0.28f, h * 0.28f)
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_kuryentipid_logo),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(22.dp)
             )
-            drawCircle(
-                color = fgColor,
-                radius = w * 0.11f,
-                center = Offset(w * 0.72f, h * 0.72f)
-            )
-            val bolt = Path().apply {
-                moveTo(w * 0.68f, h * 0.18f)
-                lineTo(w * 0.34f, h * 0.52f)
-                lineTo(w * 0.49f, h * 0.52f)
-                lineTo(w * 0.32f, h * 0.82f)
-                lineTo(w * 0.66f, h * 0.48f)
-                lineTo(w * 0.51f, h * 0.48f)
-                close()
-            }
-            drawPath(path = bolt, color = fgColor)
         }
     }
 }

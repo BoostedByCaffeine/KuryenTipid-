@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,8 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -41,7 +38,7 @@ fun SplashScreen(
             .navigationBarsPadding()
             .testTag("branded_splash_screen")
     ) {
-        // Center: 72dp Lightning-Percentage emblem + KuryenTipid 28sp Bold + tagline
+        // Center: 72dp chunky rounded Lightning-Percentage emblem + KuryenTipid + tagline
         Column(
             modifier = Modifier
                 .align(Alignment.Center)
@@ -49,37 +46,21 @@ fun SplashScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            val bgColor = MaterialTheme.colorScheme.primary
-            val fgColor = MaterialTheme.colorScheme.onPrimary
-
             Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = bgColor,
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(72.dp)
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val w = size.width
-                    val h = size.height
-                    drawCircle(
-                        color = fgColor,
-                        radius = w * 0.095f,
-                        center = Offset(w * 0.30f, h * 0.30f)
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_kuryentipid_logo),
+                        contentDescription = stringResource(R.string.app_name),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(46.dp)
                     )
-                    drawCircle(
-                        color = fgColor,
-                        radius = w * 0.095f,
-                        center = Offset(w * 0.70f, h * 0.70f)
-                    )
-                    val bolt = Path().apply {
-                        moveTo(w * 0.65f, h * 0.21f)
-                        lineTo(w * 0.36f, h * 0.51f)
-                        lineTo(w * 0.49f, h * 0.51f)
-                        lineTo(w * 0.35f, h * 0.79f)
-                        lineTo(w * 0.64f, h * 0.49f)
-                        lineTo(w * 0.51f, h * 0.49f)
-                        close()
-                    }
-                    drawPath(path = bolt, color = fgColor)
                 }
             }
 
@@ -88,7 +69,7 @@ fun SplashScreen(
             Text(
                 text = stringResource(R.string.app_name),
                 fontFamily = PlusJakartaSansFontFamily,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
                 fontSize = 28.sp,
                 letterSpacing = (-0.5).sp,
                 color = MaterialTheme.colorScheme.onBackground

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.BillSplitMode
@@ -54,6 +56,7 @@ fun ShareSummarySheet(
     val extendedColors = LocalKuryenTipidColors.current
     val context = LocalContext.current
     val summary = uiState.billSummary
+    val isEmptyBill = summary.totalMonthlyCost <= 0.0 && summary.totalMonthlyKwh <= 0.0
 
     val topBreakdowns = summary.breakdowns
         .filter { it.item.isEnabled }
@@ -94,11 +97,27 @@ fun ShareSummarySheet(
                 }
             }
 
-            // Editorial Monochrome Receipt Preview
+            if (isEmptyBill) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = extendedColors.segmentedTrack,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("share_empty_bill_prompt")
+                ) {
+                    Text(
+                        text = stringResource(R.string.share_empty_bill_notice),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+            }
+
+            // Editorial Monochrome Receipt Preview (fixed non-colliding header row)
             Surface(
                 shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.background,
-                border = BorderStroke(1.dp, extendedColors.border),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("share_receipt_preview")
@@ -117,12 +136,18 @@ fun ShareSummarySheet(
                         Text(
                             text = stringResource(R.string.app_name),
                             style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onBackground
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
+                        Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = "${uiState.utilityName} • ${Formatters.rate(summary.effectiveRatePerKwh)}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -175,8 +200,11 @@ fun ShareSummarySheet(
                                     text = entry.item.name,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onBackground,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "${Formatters.pesoCompact(entry.monthlyCost)} (${Formatters.percent(entry.shareFraction)})",
                                     style = MaterialTheme.typography.labelMedium,
@@ -237,14 +265,15 @@ fun ShareSummarySheet(
                         ).show()
                     }
                 },
-                shape = MaterialTheme.shapes.medium,
+                enabled = !isEmptyBill,
+                shape = MaterialTheme.shapes.medium, // 18.dp
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(56.dp)
                     .testTag("share_card_image_button")
             ) {
                 Icon(
@@ -261,11 +290,12 @@ fun ShareSummarySheet(
 
             OutlinedButton(
                 onClick = { ShareCardRenderer.sharePlainText(context, uiState) },
+                enabled = !isEmptyBill,
                 shape = MaterialTheme.shapes.medium,
                 border = BorderStroke(1.dp, extendedColors.border),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(56.dp)
                     .testTag("share_card_text_button")
             ) {
                 Icon(

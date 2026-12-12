@@ -97,7 +97,7 @@
     <string name="split_section_title">Household Bill Splitter</string>
     <string name="split_mode_even">Even Split</string>
     <string name="split_mode_shared_personal">Shared + Personal</string>
-    <string name="split_people_count">Roommates / Members</string>
+    <string name="split_people_count">Members</string>
     <string name="split_per_person_monthly">Per Person (Monthly)</string>
     <string name="split_per_person_daily">Per Person (Daily)</string>
     <string name="split_shared_pool">Shared Appliances Pool</string>
@@ -115,7 +115,8 @@
     <string name="field_current_reading">Current Dial Reading (kWh)</string>
     <string name="field_last_month_kwh">Last Month Total (kWh)</string>
     <string name="field_this_month_kwh">This Month Total (kWh)</string>
-    <string name="field_billing_days">Billing Period (Days)</string>
+    <string name="field_billing_days">Billing Cycle</string>
+    <string name="field_billing_days_caption">Days</string>
     <string name="meter_rollover_title">Current dial is lower than previous</string>
     <string name="meter_rollover_body">Electric meter dials normally count up. Confirm dial rollover (e.g., 9995 → 0045), or switch to Compare Monthly kWh if you entered last month vs. this month\'s totals.</string>
     <string name="meter_confirm_rollover">Confirm Dial Rollover</string>
@@ -129,26 +130,36 @@
     <string name="meter_variance_over">Actual meter is higher than your appliance estimate. Check standby loads, AC runtime, or water heaters.</string>
     <string name="meter_variance_under">Actual meter is lower than your appliance estimate. Your inverter or daily usage may be more efficient than entered.</string>
     <string name="meter_variance_matched">Your appliance list closely matches your actual electric meter reading.</string>
+    <string name="meter_save_history">Save Reading to History</string>
+    <string name="meter_history_title">Meter History</string>
+    <string name="meter_calibrate_standby">Calibrate Standby Load</string>
 
-    <!-- Offline Wattage Scanner -->
+    <!-- Offline Wattage Scanner & Hybrid Fallback -->
     <string name="scanner_title">Offline Wattage Scanner</string>
     <string name="scanner_mode_label">Spec Label</string>
     <string name="scanner_mode_appliance">Appliance</string>
+    <string name="scanner_mode_model">Model No.</string>
     <string name="scanner_cd_torch">Toggle flashlight</string>
     <string name="scanner_cd_close">Close scanner</string>
     <string name="scanner_hint_label">Point at the spec sticker (\'W\', \'kW\', or \'V / A\') or DOE energy QR code.</string>
     <string name="scanner_hint_appliance">Center the appliance in the frame for an offline visual estimate.</string>
+    <string name="scanner_hint_model">Point at the model number on the box or manual (Asahi, Hanabishi, Midea, Panasonic, Carrier, Condura, LG).</string>
+    <string name="scanner_fallback_pill">Can\'t reach the sticker? Estimate by type →</string>
     <string name="scanner_permission_title">Camera access needed</string>
-    <string name="scanner_permission_body">KuryenTipid uses your camera 100% offline on this device to read rating plates, DOE QR labels, and identify appliances. Nothing is uploaded.</string>
+    <string name="scanner_permission_body">KuryenTipid uses your camera 100% offline on this device to read rating plates, model numbers, DOE QR labels, and identify appliances. Nothing is uploaded.</string>
     <string name="scanner_permission_grant">Allow Camera</string>
     <string name="scanner_quick_chips_label">Quick-pick common appliances</string>
     <string name="scanner_confirm_title">Detected Appliance</string>
     <string name="scanner_badge_rating_plate">From Rating Plate</string>
     <string name="scanner_badge_doe_qr">DOE Energy QR</string>
     <string name="scanner_badge_visual">Visual Estimate</string>
+    <string name="scanner_badge_model_lookup">Model Lookup</string>
+    <string name="scanner_badge_guided">Guided Estimate</string>
     <string name="scanner_badge_quick_pick">Quick Pick</string>
     <string name="scanner_add_to_estimator">Continue to Estimator</string>
     <string name="scanner_rescan">Scan Again</string>
+    <string name="no_sticker_sheet_title">Estimate by Appliance Type</string>
+    <string name="no_sticker_sheet_subtitle">No sticker needed—pick your appliance specs for a realistic Philippine wattage estimate.</string>
 
     <!-- Share Breakdown Sheet -->
     <string name="share_sheet_title">Share Bill Breakdown</string>
@@ -156,4 +167,41 @@
     <string name="share_as_text">Share Plain Text</string>
     <string name="share_chooser_title">Share KuryenTipid Breakdown</string>
     <string name="share_error_message">Unable to generate shareable card right now.</string>
+    <string name="share_empty_bill_notice">Add or turn on at least one appliance with daily usage before sharing your bill breakdown.</string>
+
+    <!-- Help, Ask AI, Onboarding & Premium UX -->
+    <string name="cd_open_help_ai">Help and Ask AI</string>
+    <string name="help_ai_title">Help &amp; Ask AI</string>
+    <string name="help_tab_ask_ai">Ask AI</string>
+    <string name="help_tab_faq">Offline FAQ</string>
+    <string name="help_search_faq_hint">Search guides &amp; billing tips…</string>
+    <string name="help_replay_tutorial">Replay 3-Step Tutorial</string>
+    <string name="ai_api_key_settings_title">API Key Settings (Optional)</string>
+    <string name="ai_api_key_settings_subtitle">Override with your own free Google AI Studio key if rate limits occur.</string>
+    <string name="ai_api_key_field_label">Custom Gemini API Key</string>
+    <string name="ai_api_key_save">Save Key</string>
+    <string name="ai_api_key_clear">Clear</string>
+    <string name="ai_key_status_custom">Custom Key</string>
+    <string name="ai_key_status_bundled">Bundled Key</string>
+    <string name="ai_key_status_none">No Key</string>
+    <string name="ai_banner_no_key">No Gemini API key configured. Add a free Google AI Studio key or browse the Offline FAQ.</string>
+    <string name="ai_banner_rate_limited">Rate limit reached (HTTP 429). Paste your own free Google AI Studio key or use Offline FAQ.</string>
+    <string name="ai_banner_server_error">Gemini is temporarily unavailable. Try again shortly or browse the Offline FAQ.</string>
+    <string name="ai_banner_invalid_key">API key was rejected by Gemini. Check your key in API Key Settings or use Offline FAQ.</string>
+    <string name="ai_banner_action_key">Set API Key</string>
+    <string name="ai_banner_action_faq">Offline FAQ</string>
+    <string name="ai_offline_banner">Offline mode — showing built-in FAQ &amp; guides</string>
+    <string name="ai_input_hint">Ask about watts, bills, or appliances…</string>
+    <string name="tipid_simulator_cta">Tipid Simulator</string>
+    <string name="tipid_simulator_title">What-If Tipid Simulator</string>
+    <string name="tipid_simulator_subtitle">Slide your top 3 energy-consuming appliances to preview monthly savings before changing your list.</string>
+    <string name="tipid_simulator_apply">Apply Changes</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_finish">Start Estimating</string>
+    <string name="unit_hours">Hours</string>
+    <string name="unit_minutes">Minutes</string>
+    <string name="coach_got_it">Got it</string>
+    <string name="coach_power_behavior">Power Behavior models real-world compressor and thermostat cycling instead of assuming 100% constant max draw.</string>
+    <string name="coach_true_rate">Divide your last total bill (₱) by total kWh so generation, transmission, system loss, and VAT are all baked into your rate.</string>
 </resources>

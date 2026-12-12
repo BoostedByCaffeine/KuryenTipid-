@@ -45,12 +45,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.ApplianceItem
 import com.example.data.BillSplitMode
 import com.example.ui.KuryenTipidUiState
 import com.example.ui.components.ApplianceCard
+import com.example.ui.components.ChunkyElevatedCard
 import com.example.ui.components.HeroBillCard
 import com.example.ui.components.ManualHoursDialog
 import com.example.ui.theme.LocalKuryenTipidColors
@@ -60,6 +62,7 @@ import com.example.ui.theme.LocalKuryenTipidColors
 fun HomeScreen(
     uiState: KuryenTipidUiState,
     onRatePillClick: () -> Unit,
+    onOpenTipidSimulator: () -> Unit,
     onToggleEnabled: (String) -> Unit,
     onAdjustHours: (String, Double) -> Unit,
     onSetHoursExact: (String, Double) -> Unit,
@@ -103,7 +106,8 @@ fun HomeScreen(
                         summary = uiState.billSummary,
                         utilityName = uiState.utilityName,
                         discountType = uiState.discountType,
-                        onRatePillClick = onRatePillClick
+                        onRatePillClick = onRatePillClick,
+                        onOpenTipidSimulator = onOpenTipidSimulator
                     )
                 }
 
@@ -122,22 +126,19 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "$activeCount of ${uiState.appliances.size} active • Swipe left to remove",
+                            text = "$activeCount/${uiState.appliances.size} active • Swipe to remove",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
                 if (uiState.billSummary.breakdowns.isEmpty()) {
                     item(key = "empty_state") {
-                        Surface(
-                            shape = MaterialTheme.shapes.large,
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, extendedColors.border),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("empty_appliances_state")
+                        ChunkyElevatedCard(
+                            modifier = Modifier.testTag("empty_appliances_state")
                         ) {
                             Column(
                                 modifier = Modifier
@@ -171,7 +172,7 @@ fun HomeScreen(
                                     shape = MaterialTheme.shapes.medium,
                                     border = BorderStroke(1.dp, extendedColors.border),
                                     modifier = Modifier
-                                        .height(48.dp)
+                                        .height(52.dp)
                                         .testTag("restore_starter_button")
                                 ) {
                                     Text(
@@ -222,7 +223,7 @@ fun HomeScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .clip(MaterialTheme.shapes.medium)
+                                        .clip(MaterialTheme.shapes.large)
                                         .background(MaterialTheme.colorScheme.error)
                                         .padding(horizontal = 24.dp),
                                     contentAlignment = Alignment.CenterEnd
@@ -260,10 +261,9 @@ fun HomeScreen(
                 }
             }
 
-            // Side-by-side one-handed bottom action bar: Scan Wattage + Add Appliance
+            // Side-by-side one-handed bottom action dock: Scan Wattage + Add Appliance
             Surface(
-                color = MaterialTheme.colorScheme.background,
-                border = BorderStroke(1.dp, extendedColors.border)
+                color = MaterialTheme.colorScheme.background
             ) {
                 Row(
                     modifier = Modifier
@@ -271,32 +271,46 @@ fun HomeScreen(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = onScanWattageClick,
-                        shape = MaterialTheme.shapes.medium,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                    Surface(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onScanWattageClick()
+                        },
+                        shape = MaterialTheme.shapes.medium, // 18.dp
+                        color = MaterialTheme.colorScheme.surface,
                         modifier = Modifier
                             .weight(1f)
                             .height(56.dp)
                             .testTag("scan_wattage_button")
                     ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_scanner),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.scan_wattage_cta),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_scanner),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.scan_wattage_cta),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
 
                     Button(
-                        onClick = onAddApplianceClick,
-                        shape = MaterialTheme.shapes.medium,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onAddApplianceClick()
+                        },
+                        shape = MaterialTheme.shapes.medium, // 18.dp
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
@@ -314,7 +328,9 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.add_appliance_cta),
-                            style = MaterialTheme.typography.labelLarge
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }

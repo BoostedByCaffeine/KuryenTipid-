@@ -50,6 +50,8 @@ jobs:
         run: ./gradlew :app:testDebugUnitTest --stacktrace
 
       - name: Build Debug APK
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: ./gradlew :app:assembleDebug --stacktrace
 
       - name: Upload Debug APK Artifact

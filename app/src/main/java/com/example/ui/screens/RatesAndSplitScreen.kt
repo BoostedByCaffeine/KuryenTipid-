@@ -1,28 +1,34 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -30,12 +36,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,9 +47,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.AppliancePresets
@@ -54,7 +62,12 @@ import com.example.data.DiscountType
 import com.example.data.UtilityPreset
 import com.example.ui.Formatters
 import com.example.ui.KuryenTipidUiState
+import com.example.ui.components.ChunkyElevatedCard
+import com.example.ui.components.ChunkySegmentedControl
+import com.example.ui.components.ChunkySwitch
+import com.example.ui.components.OdometerText
 import com.example.ui.components.StepperControl
+import com.example.ui.components.bouncingClickable
 import com.example.ui.theme.LocalKuryenTipidColors
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -64,6 +77,7 @@ fun RatesAndSplitScreen(
     onSelectUtilityPreset: (UtilityPreset) -> Unit,
     onRateInputChange: (String) -> Unit,
     onApplyTrueRate: (Double, Double) -> Unit,
+    onDismissTrueRateCoach: () -> Unit,
     onToggleStandbyLoad: (Boolean) -> Unit,
     onSelectDiscount: (DiscountType) -> Unit,
     onSplitModeChange: (BillSplitMode) -> Unit,
@@ -78,6 +92,7 @@ fun RatesAndSplitScreen(
     BackHandler(onBack = onBackToHome)
 
     val extendedColors = LocalKuryenTipidColors.current
+    val haptics = LocalHapticFeedback.current
     var newMemberName by remember { mutableStateOf("") }
     var lastBillText by remember { mutableStateOf("") }
     var lastKwhText by remember { mutableStateOf("") }
@@ -99,14 +114,9 @@ fun RatesAndSplitScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Section 1: Late-2026 Utility Rate Selector
-            item(key = "rates_card") {
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, extendedColors.border),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+            // Section 1: Utility Rate & Uniform 2-Column Presets Grid
+            item(key = "utility_rate_section") {
+                ChunkyElevatedCard {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -115,82 +125,132 @@ fun RatesAndSplitScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.rates_section_title),
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.headlineSmall,
                             color = MaterialTheme.colorScheme.onSurface
+                        )
+
+                        Text(
+                            text = stringResource(R.string.rates_estimate_notice),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         OutlinedTextField(
                             value = uiState.rateInputText,
                             onValueChange = onRateInputChange,
                             label = { Text(stringResource(R.string.field_rate_per_kwh)) },
-                            prefix = { Text("₱") },
+                            prefix = { Text("₱ ") },
                             suffix = { Text("/kWh") },
                             isError = uiState.rateError,
-                            supportingText = {
-                                Text(
-                                    text = if (uiState.rateError) {
-                                        stringResource(R.string.error_rate_invalid)
-                                    } else if (uiState.billSummary.meralcoTierStepDelta > 0.0) {
-                                        "MERALCO tiered step active: ${Formatters.rate(uiState.billSummary.effectiveRatePerKwh)} for ${Formatters.kwh(uiState.billSummary.totalMonthlyKwh)}."
-                                    } else {
-                                        stringResource(R.string.rates_estimate_notice)
-                                    }
-                                )
-                            },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            supportingText = if (uiState.rateError) {
+                                { Text(stringResource(R.string.error_rate_invalid)) }
+                            } else null,
                             singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("rate_per_kwh_input")
+                                .testTag("rate_input_field")
                         )
 
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            AppliancePresets.utilityPresets.forEach { preset ->
-                                val selected = uiState.utilityPresetId == preset.id
-                                Surface(
-                                    onClick = { onSelectUtilityPreset(preset) },
-                                    shape = MaterialTheme.shapes.small,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceVariant
-                                    },
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (selected) MaterialTheme.colorScheme.primary else extendedColors.border
-                                    ),
+                        if (uiState.utilityPresetId == AppliancePresets.MERALCO_UTILITY_ID) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = extendedColors.segmentedTrack,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                val delta = uiState.billSummary.meralcoTierStepDelta
+                                val effective = uiState.billSummary.effectiveRatePerKwh
+                                val msg = if (delta > 0.0) {
+                                    "MERALCO tier applied (+₱${String.format(java.util.Locale.US, "%.2f", delta)}/kWh for ${Formatters.kwh(uiState.billSummary.totalMonthlyKwh)}). Effective rate: ${Formatters.rate(effective)}."
+                                } else {
+                                    "MERALCO tiered pricing active: automatically steps up above 200, 300, and 400 kWh."
+                                }
+                                Text(
+                                    text = msg,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(12.dp)
+                                )
+                            }
+                        }
+
+                        // Strict 2-column uniform preset grid (Phase 1 fix)
+                        val rows = AppliancePresets.utilityPresets.chunked(2)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rows.forEach { rowPresets ->
+                                Row(
                                     modifier = Modifier
-                                        .defaultMinSize(minHeight = 48.dp)
-                                        .testTag("utility_preset_${preset.id}")
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Min),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                        horizontalAlignment = Alignment.Start
-                                    ) {
-                                        Text(
-                                            text = preset.name,
-                                            style = MaterialTheme.typography.labelMedium,
+                                    rowPresets.forEach { preset ->
+                                        val selected = uiState.utilityPresetId == preset.id
+                                        val tileShape = RoundedCornerShape(14.dp)
+                                        Surface(
+                                            shape = tileShape,
                                             color = if (selected) {
-                                                MaterialTheme.colorScheme.onPrimary
+                                                MaterialTheme.colorScheme.primary
                                             } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            }
-                                        )
-                                        if (preset.id != "custom") {
-                                            val suffix = if (preset.supportsTieredPricing) "+" else ""
-                                            Text(
-                                                text = "${Formatters.rate(preset.estimatedRatePerKwh)}$suffix",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = if (selected) {
-                                                    MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                extendedColors.segmentedTrack
+                                            },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
+                                                .defaultMinSize(minHeight = 52.dp)
+                                                .clip(tileShape)
+                                                .bouncingClickable {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    onSelectUtilityPreset(preset)
                                                 }
-                                            )
+                                                .testTag("utility_preset_${preset.id}")
+                                        ) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Text(
+                                                    text = preset.name,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = if (selected) {
+                                                        MaterialTheme.colorScheme.onPrimary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    },
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                if (preset.id != "custom") {
+                                                    Text(
+                                                        text = "₱${String.format(java.util.Locale.US, "%.2f", preset.estimatedRatePerKwh)}/kWh",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = if (selected) {
+                                                            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                                        },
+                                                        maxLines = 1
+                                                    )
+                                                } else {
+                                                    Text(
+                                                        text = "Manual entry",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = if (selected) {
+                                                            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                                        },
+                                                        maxLines = 1
+                                                    )
+                                                }
+                                            }
                                         }
+                                    }
+                                    if (rowPresets.size == 1) {
+                                        Spacer(modifier = Modifier.weight(1f))
                                     }
                                 }
                             }
@@ -199,16 +259,9 @@ fun RatesAndSplitScreen(
                 }
             }
 
-            // Section 2: Dedicated Bill Adjustments & Discounts (True Rate Helper, Standby, <=100 kWh Discounts)
-            item(key = "adjustments_card") {
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, extendedColors.border),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("bill_adjustments_card")
-                ) {
+            // Section 2: Bill Adjustments & Discounts (True Rate Helper, Standby Load, Senior/Lifeline)
+            item(key = "adjustments_and_discounts") {
+                ChunkyElevatedCard {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -217,12 +270,12 @@ fun RatesAndSplitScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.adjustments_section_title),
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.headlineSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
 
-                        // True Rate Helper
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // True Rate Helper + Contextual Coach Mark
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 text = stringResource(R.string.true_rate_title),
                                 style = MaterialTheme.typography.titleMedium,
@@ -230,206 +283,243 @@ fun RatesAndSplitScreen(
                             )
                             Text(
                                 text = stringResource(R.string.true_rate_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+
+                            AnimatedVisibility(visible = !uiState.seenTrueRateCoach) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = extendedColors.segmentedTrack,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("true_rate_coach_mark")
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Lightbulb,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.coach_true_rate),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        TextButton(onClick = onDismissTrueRateCoach) {
+                                            Text(
+                                                text = stringResource(R.string.coach_got_it),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Uniform height paired True Rate inputs (Phase 1 fix)
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 OutlinedTextField(
                                     value = lastBillText,
                                     onValueChange = { raw -> lastBillText = raw.filter { it.isDigit() || it == '.' } },
-                                    label = { Text(stringResource(R.string.field_last_bill_peso)) },
+                                    label = { Text(stringResource(R.string.field_last_bill_peso), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                     prefix = { Text("₱") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     singleLine = true,
+                                    shape = RoundedCornerShape(14.dp),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     modifier = Modifier
                                         .weight(1f)
+                                        .fillMaxHeight()
                                         .testTag("true_rate_bill_input")
                                 )
                                 OutlinedTextField(
                                     value = lastKwhText,
                                     onValueChange = { raw -> lastKwhText = raw.filter { it.isDigit() || it == '.' } },
-                                    label = { Text(stringResource(R.string.field_last_bill_kwh)) },
+                                    label = { Text(stringResource(R.string.field_last_bill_kwh), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                     suffix = { Text("kWh") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     singleLine = true,
+                                    shape = RoundedCornerShape(14.dp),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     modifier = Modifier
                                         .weight(1f)
+                                        .fillMaxHeight()
                                         .testTag("true_rate_kwh_input")
                                 )
                             }
-                            if (computedTrueRate != null) {
-                                OutlinedButton(
-                                    onClick = {
-                                        onApplyTrueRate(parsedLastBill!!, parsedLastKwh!!)
-                                    },
-                                    shape = MaterialTheme.shapes.small,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(48.dp)
-                                        .testTag("apply_true_rate_button")
-                                ) {
-                                    Text(
-                                        text = "${stringResource(R.string.action_apply_true_rate)}: ${Formatters.rate(computedTrueRate)}",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
+
+                            Button(
+                                onClick = {
+                                    if (parsedLastBill != null && parsedLastKwh != null) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        onApplyTrueRate(parsedLastBill, parsedLastKwh)
+                                    }
+                                },
+                                enabled = computedTrueRate != null,
+                                shape = MaterialTheme.shapes.medium,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                                    .testTag("apply_true_rate_button")
+                            ) {
+                                val btnLabel = if (computedTrueRate != null) {
+                                    "${stringResource(R.string.action_apply_true_rate)} (${Formatters.rate(computedTrueRate)})"
+                                } else {
+                                    stringResource(R.string.action_apply_true_rate)
                                 }
+                                Text(text = btnLabel, style = MaterialTheme.typography.labelLarge)
                             }
                         }
 
                         HorizontalDivider(thickness = 1.dp, color = extendedColors.border)
 
-                        // Standby Phantom Load Toggle
+                        // Standby Phantom Load Toggle with high-contrast ChunkySwitch (Phase 1 fix)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                val standbyTitle = if (uiState.customStandbyKwh == 15.0) {
+                                    stringResource(R.string.standby_toggle_title)
+                                } else {
+                                    "Standby Phantom Load (+${Formatters.kwh(uiState.customStandbyKwh)}/mo)"
+                                }
                                 Text(
-                                    text = stringResource(R.string.standby_toggle_title),
+                                    text = standbyTitle,
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = stringResource(R.string.standby_toggle_subtitle),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Switch(
+                            ChunkySwitch(
                                 checked = uiState.standbyLoadEnabled,
                                 onCheckedChange = onToggleStandbyLoad,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary
-                                ),
-                                modifier = Modifier.testTag("standby_load_toggle")
+                                contentDescriptionText = stringResource(R.string.standby_toggle_title),
+                                modifier = Modifier.testTag("standby_load_switch")
                             )
                         }
 
                         HorizontalDivider(thickness = 1.dp, color = extendedColors.border)
 
-                        // Optional <= 100 kWh Discounts (Senior Citizen 5% / ERC Lifeline 4Ps)
+                        // Senior Citizen (5%) & ERC Lifeline 4Ps Discounts (<= 100 kWh)
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
                                 text = stringResource(R.string.discounts_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                SplitModeTab(
-                                    label = stringResource(R.string.discount_none),
-                                    selected = uiState.discountType == DiscountType.NONE,
-                                    onClick = { onSelectDiscount(DiscountType.NONE) },
-                                    modifier = Modifier.weight(1f).testTag("discount_none")
-                                )
-                                SplitModeTab(
-                                    label = stringResource(R.string.discount_senior),
-                                    selected = uiState.discountType == DiscountType.SENIOR_CITIZEN,
-                                    onClick = { onSelectDiscount(DiscountType.SENIOR_CITIZEN) },
-                                    modifier = Modifier.weight(1f).testTag("discount_senior")
-                                )
-                                SplitModeTab(
-                                    label = stringResource(R.string.discount_lifeline),
-                                    selected = uiState.discountType == DiscountType.LIFELINE_4PS,
-                                    onClick = { onSelectDiscount(DiscountType.LIFELINE_4PS) },
-                                    modifier = Modifier.weight(1f).testTag("discount_lifeline")
-                                )
-                            }
+
+                            val discountOptions = listOf(
+                                DiscountType.NONE to stringResource(R.string.discount_none),
+                                DiscountType.SENIOR_CITIZEN to stringResource(R.string.discount_senior),
+                                DiscountType.LIFELINE_4PS to stringResource(R.string.discount_lifeline)
+                            )
+
+                            ChunkySegmentedControl(
+                                options = discountOptions.map { it.second },
+                                selectedIndex = discountOptions.indexOfFirst { it.first == uiState.discountType }.coerceAtLeast(0),
+                                onSelect = { idx -> onSelectDiscount(discountOptions[idx].first) },
+                                optionTestTags = discountOptions.map { "discount_option_${it.first.name.lowercase()}" }
+                            )
 
                             if (uiState.discountType != DiscountType.NONE) {
-                                val statusText = if (uiState.billSummary.discountEligible) {
-                                    val pct = (uiState.billSummary.discountPercent * 100).toInt()
-                                    "Applied ($pct% off): saving ${Formatters.peso(uiState.billSummary.discountAmount)}/mo."
-                                } else {
-                                    "Not applied — monthly usage (${Formatters.kwh(uiState.billSummary.totalMonthlyKwh)}) exceeds the 100 kWh residential cap."
-                                }
-                                Text(
-                                    text = statusText,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (uiState.billSummary.discountEligible) {
-                                        extendedColors.accentLow
+                                val summary = uiState.billSummary
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (summary.discountEligible) {
+                                        extendedColors.accentLowContainer
                                     } else {
-                                        extendedColors.accentHigh
+                                        extendedColors.segmentedTrack
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    val statusText = if (summary.discountEligible) {
+                                        val pct = (summary.discountPercent * 100).toInt()
+                                        "Applied: $pct% off (-${Formatters.peso(summary.discountAmount)}/mo) for ${Formatters.kwh(summary.totalMonthlyKwh)}."
+                                    } else {
+                                        "Not applied: current monthly usage (${Formatters.kwh(summary.totalMonthlyKwh)}) exceeds the 100 kWh statutory cap."
                                     }
-                                )
+                                    Text(
+                                        text = statusText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (summary.discountEligible) {
+                                            extendedColors.accentLow
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.padding(12.dp)
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // Section 3: Household / Dorm Bill Splitter
-            item(key = "split_header") {
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, extendedColors.border),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+            // Section 3: Household Bill Splitter
+            item(key = "bill_splitter_section") {
+                ChunkyElevatedCard {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = stringResource(R.string.split_section_title),
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = Formatters.pesoRounded(uiState.billSummary.roundedMonthlyCost),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.split_section_title),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            SplitModeTab(
-                                label = stringResource(R.string.split_mode_even),
-                                selected = uiState.splitMode == BillSplitMode.EVEN,
-                                onClick = { onSplitModeChange(BillSplitMode.EVEN) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("split_mode_even_tab")
-                            )
-                            SplitModeTab(
-                                label = stringResource(R.string.split_mode_shared_personal),
-                                selected = uiState.splitMode == BillSplitMode.SHARED_AND_PERSONAL,
-                                onClick = { onSplitModeChange(BillSplitMode.SHARED_AND_PERSONAL) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("split_mode_shared_personal_tab")
-                            )
-                        }
+                        // Sliding iOS-style Segmented Control (uniform height)
+                        ChunkySegmentedControl(
+                            options = listOf(
+                                stringResource(R.string.split_mode_even),
+                                stringResource(R.string.split_mode_shared_personal)
+                            ),
+                            selectedIndex = if (uiState.splitMode == BillSplitMode.EVEN) 0 else 1,
+                            onSelect = { idx ->
+                                onSplitModeChange(if (idx == 0) BillSplitMode.EVEN else BillSplitMode.SHARED_AND_PERSONAL)
+                            },
+                            optionTestTags = listOf("split_mode_even", "split_mode_shared_personal")
+                        )
 
                         if (uiState.splitMode == BillSplitMode.EVEN) {
+                            // Phase 1 fix: Short "Members" label with weight(1f) so chunky + stepper never clips
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Text(
                                     text = stringResource(R.string.split_people_count),
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
                                 StepperControl(
                                     valueText = "${uiState.evenSplitCount}",
@@ -439,8 +529,8 @@ fun RatesAndSplitScreen(
                                     incrementEnabled = uiState.evenSplitCount < 20,
                                     decrementContentDescription = "Decrease people count",
                                     incrementContentDescription = "Increase people count",
-                                    decrementTestTag = "even_split_dec",
-                                    incrementTestTag = "even_split_inc"
+                                    decrementTestTag = "even_split_decrement",
+                                    incrementTestTag = "even_split_increment"
                                 )
                             }
 
@@ -448,20 +538,21 @@ fun RatesAndSplitScreen(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Bottom
                             ) {
-                                Column {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = stringResource(R.string.split_per_person_monthly),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
+                                    OdometerText(
                                         text = Formatters.peso(uiState.splitSummary.evenPerPersonMonthly),
                                         style = MaterialTheme.typography.displayMedium,
                                         color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.testTag("even_split_monthly_value")
+                                        modifier = Modifier.testTag("even_split_monthly_result")
                                     )
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
@@ -479,6 +570,7 @@ fun RatesAndSplitScreen(
                                 }
                             }
                         } else {
+                            // Shared + Personal Member Management
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -490,92 +582,114 @@ fun RatesAndSplitScreen(
                                         onValueChange = { newMemberName = it },
                                         placeholder = { Text(stringResource(R.string.split_member_name_hint)) },
                                         singleLine = true,
+                                        shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier
                                             .weight(1f)
-                                            .testTag("add_member_input")
+                                            .testTag("new_member_name_input")
                                     )
                                     Button(
                                         onClick = {
                                             if (newMemberName.isNotBlank()) {
+                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 onAddMember(newMemberName)
                                                 newMemberName = ""
                                             }
                                         },
-                                        shape = MaterialTheme.shapes.small,
+                                        shape = MaterialTheme.shapes.medium,
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = MaterialTheme.colorScheme.primary,
                                             contentColor = MaterialTheme.colorScheme.onPrimary
                                         ),
                                         modifier = Modifier
-                                            .height(54.dp)
+                                            .height(56.dp)
                                             .testTag("add_member_button")
                                     ) {
                                         Icon(
                                             imageVector = Icons.Filled.Add,
-                                            contentDescription = stringResource(R.string.split_add_member),
-                                            modifier = Modifier.size(20.dp)
+                                            contentDescription = stringResource(R.string.split_add_member)
                                         )
                                     }
                                 }
 
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 4.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = extendedColors.segmentedTrack,
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Column {
-                                        Text(
-                                            text = stringResource(R.string.split_shared_pool),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = "${uiState.splitSummary.sharedApplianceCount} shared items split by ${uiState.members.size}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Text(
-                                        text = Formatters.peso(uiState.splitSummary.sharedPoolMonthly),
-                                        style = MaterialTheme.typography.titleLarge,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-
-                                HorizontalDivider(thickness = 1.dp, color = extendedColors.border)
-
-                                uiState.splitSummary.memberBreakdowns.forEach { memberShare ->
-                                    Column(
+                                    Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(vertical = 4.dp)
-                                            .testTag("member_share_${memberShare.member.id}"),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            .padding(14.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(R.string.split_shared_pool),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = "${uiState.splitSummary.sharedApplianceCount} shared appliances split equally",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Text(
+                                            text = Formatters.peso(uiState.splitSummary.sharedPoolMonthly),
+                                            style = MaterialTheme.typography.titleLarge,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+
+                                uiState.splitSummary.memberBreakdowns.forEach { memberShare ->
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = MaterialTheme.colorScheme.background,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("member_share_card_${memberShare.member.id}")
                                     ) {
                                         Row(
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 14.dp, vertical = 12.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
-                                            Text(
-                                                text = memberShare.member.name,
-                                                style = MaterialTheme.typography.titleLarge,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = memberShare.member.name,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = "Shared ${Formatters.pesoCompact(memberShare.sharedPortionMonthly)} + Personal ${Formatters.pesoCompact(memberShare.personalMonthly)}",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                                             ) {
-                                                Text(
-                                                    text = Formatters.peso(memberShare.totalMonthly),
-                                                    style = MaterialTheme.typography.titleLarge,
-                                                    color = MaterialTheme.colorScheme.onSurface
-                                                )
+                                                Column(horizontalAlignment = Alignment.End) {
+                                                    OdometerText(
+                                                        text = Formatters.peso(memberShare.totalMonthly),
+                                                        style = MaterialTheme.typography.titleLarge,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                    Text(
+                                                        text = "${Formatters.peso(memberShare.dailyCost)}/day",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
                                                 if (uiState.members.size > 1) {
                                                     IconButton(
-                                                        onClick = { onRemoveMember(memberShare.member.id) }
+                                                        onClick = { onRemoveMember(memberShare.member.id) },
+                                                        modifier = Modifier.testTag("remove_member_${memberShare.member.id}")
                                                     ) {
                                                         Icon(
                                                             imageVector = Icons.Filled.Close,
@@ -587,44 +701,44 @@ fun RatesAndSplitScreen(
                                                 }
                                             }
                                         }
-                                        Text(
-                                            text = "Shared ${Formatters.peso(memberShare.sharedPortionMonthly)} + Personal ${Formatters.peso(memberShare.personalMonthly)} (${Formatters.peso(memberShare.dailyCost)}/day)",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
                                     }
                                 }
                             }
                         }
 
-                        OutlinedButton(
-                            onClick = onOpenShareSheet,
-                            shape = MaterialTheme.shapes.medium,
-                            border = BorderStroke(1.dp, extendedColors.border),
+                        Button(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenShareSheet()
+                            },
+                            shape = MaterialTheme.shapes.medium, // 18.dp
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("share_from_split_button")
+                                .height(56.dp)
+                                .testTag("rates_share_summary_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Share,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(20.dp)
                             )
-                            Spacer(modifier = Modifier.size(8.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = stringResource(R.string.share_sheet_title),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface
+                                style = MaterialTheme.typography.labelLarge
                             )
                         }
                     }
                 }
             }
 
-            if (uiState.splitMode == BillSplitMode.SHARED_AND_PERSONAL && uiState.billSummary.breakdowns.isNotEmpty()) {
-                item(key = "assignments_title") {
+            // Section 4: Quick Appliance Assignments when Shared + Personal is active
+            if (uiState.splitMode == BillSplitMode.SHARED_AND_PERSONAL && uiState.appliances.isNotEmpty()) {
+                item(key = "assignments_header") {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = stringResource(R.string.split_appliance_assignments),
@@ -639,122 +753,67 @@ fun RatesAndSplitScreen(
                     }
                 }
 
-                items(
-                    items = uiState.billSummary.breakdowns,
-                    key = { "assign_${it.item.id}" }
-                ) { breakdown ->
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, extendedColors.border),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                items(items = uiState.appliances, key = { "assign_${it.id}" }) { appliance ->
+                    ChunkyElevatedCard {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
+                                .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = breakdown.item.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = "${Formatters.pesoCompact(breakdown.monthlyCost)}/mo",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
+                            Text(
+                                text = appliance.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                OwnerSelectPill(
-                                    label = stringResource(R.string.badge_shared),
-                                    selected = breakdown.item.assignedMemberId == null,
-                                    onClick = { onAssignAppliance(breakdown.item.id, null) }
-                                )
-                                uiState.members.forEach { member ->
-                                    OwnerSelectPill(
-                                        label = member.name,
-                                        selected = breakdown.item.assignedMemberId == member.id,
-                                        onClick = { onAssignAppliance(breakdown.item.id, member.id) }
-                                    )
+                                val options: List<Pair<String?, String>> =
+                                    listOf(null to stringResource(R.string.badge_shared)) +
+                                        uiState.members.map { it.id to it.name }
+
+                                options.forEach { (memberId, label) ->
+                                    val selected = appliance.assignedMemberId == memberId
+                                    val chipShape = RoundedCornerShape(12.dp)
+                                    Surface(
+                                        shape = chipShape,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            extendedColors.segmentedTrack
+                                        },
+                                        modifier = Modifier
+                                            .defaultMinSize(minHeight = 44.dp)
+                                            .clip(chipShape)
+                                            .bouncingClickable {
+                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onAssignAppliance(appliance.id, memberId)
+                                            }
+                                            .testTag("assign_${appliance.id}_${memberId ?: "shared"}")
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = if (selected) {
+                                                    MaterialTheme.colorScheme.onPrimary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun SplitModeTab(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val extendedColors = LocalKuryenTipidColors.current
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.small,
-        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(
-            1.dp,
-            if (selected) MaterialTheme.colorScheme.primary else extendedColors.border
-        ),
-        modifier = modifier.defaultMinSize(minHeight = 48.dp)
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
-}
-
-@Composable
-private fun OwnerSelectPill(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    val extendedColors = LocalKuryenTipidColors.current
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.small,
-        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(
-            1.dp,
-            if (selected) MaterialTheme.colorScheme.primary else extendedColors.border
-        ),
-        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-            )
         }
     }
 }

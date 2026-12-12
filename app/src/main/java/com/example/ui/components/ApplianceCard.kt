@@ -3,7 +3,6 @@ package com.example.ui.components
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,8 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,8 +30,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -73,14 +68,9 @@ fun ApplianceCard(
         label = "appliance_share_bar"
     )
 
-    Surface(
+    ChunkyElevatedCard(
         onClick = onCardClick,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, extendedColors.border),
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("appliance_card_${item.id}")
+        modifier = modifier.testTag("appliance_card_${item.id}")
     ) {
         Column(
             modifier = Modifier
@@ -93,12 +83,20 @@ fun ApplianceCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(
-                    painter = painterResource(id = iconSpec.drawableRes),
-                    contentDescription = item.name,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(24.dp)
-                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = extendedColors.segmentedTrack,
+                    modifier = Modifier.size(42.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(id = iconSpec.drawableRes),
+                            contentDescription = item.name,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -109,7 +107,6 @@ fun ApplianceCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(2.dp))
-                    // Combined single-line metadata: "65W × 2 • 27.3 kWh"
                     val qtyPart = if (item.quantity > 1) " × ${item.quantity}" else ""
                     Text(
                         text = "${Formatters.watts(item.watts)}$qtyPart • ${Formatters.kwh(breakdown.monthlyKwh)}",
@@ -134,7 +131,6 @@ fun ApplianceCard(
                 }
             }
 
-            // Concise semantic tags only when relevant (zero clutter)
             val showBadges = breakdown.isHighDraw ||
                 breakdown.drawTier == DrawTier.LOW ||
                 isWeeklyCustom ||
@@ -143,7 +139,7 @@ fun ApplianceCard(
                 profile is PowerProfile.DirectEnergyPerCycle
 
             if (showBadges) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -164,64 +160,59 @@ fun ApplianceCard(
                     if (profile is PowerProfile.InverterAircon || item.isInverter) {
                         MetadataPill(
                             text = stringResource(R.string.badge_inverter),
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            containerColor = extendedColors.segmentedTrack,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     if (isWeeklyCustom) {
                         MetadataPill(
                             text = stringResource(R.string.badge_weekly),
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            containerColor = extendedColors.segmentedTrack,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     if (ownerLabel != null) {
                         MetadataPill(
                             text = ownerLabel,
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            containerColor = extendedColors.segmentedTrack,
                             contentColor = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             // Monochrome proportion bar
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(4.dp))
                     .background(extendedColors.barTrack)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(animatedShare.coerceAtLeast(if (item.isEnabled && breakdown.monthlyCost > 0) 0.02f else 0f))
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(3.dp))
+                        .clip(RoundedCornerShape(4.dp))
                         .background(extendedColors.barFill)
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // Bottom Control Row: Quick On/Off Switch + Tappable Hours Stepper
+            // Bottom Control Row: High-Contrast ChunkySwitch + Unified Pill Stepper
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Switch(
+                ChunkySwitch(
                     checked = item.isEnabled,
                     onCheckedChange = { onToggleEnabled() },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primary
-                    ),
-                    modifier = Modifier
-                        .semantics { contentDescription = "$toggleDesc: ${item.name}" }
-                        .testTag("toggle_appliance_${item.id}")
+                    contentDescriptionText = "$toggleDesc: ${item.name}",
+                    modifier = Modifier.testTag("toggle_appliance_${item.id}")
                 )
 
                 if (profile is PowerProfile.DirectEnergyPerCycle) {
@@ -257,14 +248,14 @@ private fun MetadataPill(
     contentColor: androidx.compose.ui.graphics.Color
 ) {
     Surface(
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(8.dp),
         color = containerColor
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.bodySmall,
             color = contentColor,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
         )
     }
 }

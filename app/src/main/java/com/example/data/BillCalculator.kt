@@ -213,7 +213,8 @@ object BillCalculator {
         ratePerKwh: Double,
         utilityPresetId: String = AppliancePresets.DEFAULT_UTILITY_ID,
         standbyLoadEnabled: Boolean = false,
-        discountType: DiscountType = DiscountType.NONE
+        discountType: DiscountType = DiscountType.NONE,
+        standbyKwhOverride: Double = STANDBY_PHANTOM_KWH_PER_MONTH
     ): BillSummary {
         val rawKwhByItem = appliances.map { item ->
             val mKwh = monthlyKwh(item)
@@ -224,7 +225,7 @@ object BillCalculator {
         val applianceMonthlyKwh = rawKwhByItem
             .filter { it.first.isEnabled }
             .sumOf { it.third }
-        val standbyMonthlyKwh = if (standbyLoadEnabled) STANDBY_PHANTOM_KWH_PER_MONTH else 0.0
+        val standbyMonthlyKwh = if (standbyLoadEnabled) standbyKwhOverride.coerceIn(0.0, 200.0) else 0.0
         val totalMonthlyKwh = applianceMonthlyKwh + standbyMonthlyKwh
 
         val (effectiveRate, tierDelta) = effectiveRatePerKwh(

@@ -1,10 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -19,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,17 +43,15 @@ fun HeroBillCard(
     utilityName: String,
     discountType: DiscountType,
     onRatePillClick: () -> Unit,
+    onOpenTipidSimulator: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val extendedColors = LocalKuryenTipidColors.current
+    val haptics = LocalHapticFeedback.current
+    val pillShape = RoundedCornerShape(14.dp)
 
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("hero_bill_card"),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, extendedColors.border)
+    ChunkyElevatedCard(
+        modifier = modifier.testTag("hero_bill_card")
     ) {
         Column(
             modifier = Modifier
@@ -69,20 +66,12 @@ fun HeroBillCard(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            AnimatedContent(
-                targetState = Formatters.pesoRounded(summary.roundedMonthlyCost),
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "hero_monthly_bill_animated"
-            ) { billText ->
-                Text(
-                    text = billText,
-                    style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("hero_monthly_bill_value")
-                )
-            }
+            OdometerText(
+                text = Formatters.pesoRounded(summary.roundedMonthlyCost),
+                style = MaterialTheme.typography.displayLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.testTag("hero_monthly_bill_value")
+            )
 
             Spacer(modifier = Modifier.height(4.dp))
 
@@ -95,37 +84,77 @@ fun HeroBillCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            Surface(
-                onClick = onRatePillClick,
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, extendedColors.border),
-                modifier = Modifier
-                    .defaultMinSize(minHeight = 48.dp)
-                    .testTag("hero_rate_pill")
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Surface(
+                    shape = pillShape,
+                    color = extendedColors.segmentedTrack,
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clip(pillShape)
+                        .bouncingClickable {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onRatePillClick()
+                        }
+                        .testTag("hero_rate_pill")
                 ) {
-                    val tierSuffix = if (summary.meralcoTierStepDelta > 0.0) {
-                        " (+₱${String.format(java.util.Locale.US, "%.2f", summary.meralcoTierStepDelta)} tier)"
-                    } else ""
-                    Text(
-                        text = "$utilityName • ${Formatters.rate(summary.effectiveRatePerKwh)}$tierSuffix",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = stringResource(R.string.cd_edit_rate),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val tierSuffix = if (summary.meralcoTierStepDelta > 0.0) {
+                            " (+₱${String.format(java.util.Locale.US, "%.2f", summary.meralcoTierStepDelta)} tier)"
+                        } else ""
+                        Text(
+                            text = "$utilityName • ${Formatters.rate(summary.effectiveRatePerKwh)}$tierSuffix",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = stringResource(R.string.cd_edit_rate),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                // Compact Tipid Simulator pill button directly on Hero Bill Card
+                Surface(
+                    shape = pillShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clip(pillShape)
+                        .bouncingClickable {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onOpenTipidSimulator()
+                        }
+                        .testTag("hero_tipid_simulator_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Tune,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.tipid_simulator_cta),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
 
@@ -137,14 +166,14 @@ fun HeroBillCard(
                 ) {
                     if (summary.standbyMonthlyKwh > 0.0) {
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant
+                            shape = RoundedCornerShape(8.dp),
+                            color = extendedColors.segmentedTrack
                         ) {
                             Text(
                                 text = "+${summary.standbyMonthlyKwh.toInt()} kWh standby",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     }
@@ -155,14 +184,14 @@ fun HeroBillCard(
                             DiscountType.NONE -> ""
                         }
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = extendedColors.accentLowContainer
                         ) {
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = extendedColors.accentLow,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     }

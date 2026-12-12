@@ -13,6 +13,7 @@ import com.example.data.DiscountType
 import com.example.data.HouseholdMember
 import com.example.data.MeterCheckMode
 import com.example.data.MeterComparisonResult
+import com.example.data.MeterHistoryEntry
 import com.example.data.MeterReadingState
 import com.example.data.MonthlyKwhComparisonResult
 import com.example.data.PersistedAppState
@@ -26,6 +27,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.roundToInt
@@ -55,7 +58,13 @@ data class KuryenTipidUiState(
     val meterReading: MeterReadingState = MeterReadingState(),
     val themeMode: ThemeMode = ThemeMode.LIGHT,
     val standbyLoadEnabled: Boolean = false,
+    val customStandbyKwh: Double = BillCalculator.STANDBY_PHANTOM_KWH_PER_MONTH,
     val discountType: DiscountType = DiscountType.NONE,
+    val hasCompletedOnboarding: Boolean = true,
+    val seenPowerBehaviorCoach: Boolean = false,
+    val seenTrueRateCoach: Boolean = false,
+    val meterHistory: List<MeterHistoryEntry> = emptyList(),
+    val customGeminiApiKey: String = "",
     val billSummary: BillSummary = BillCalculator.calculateSummary(
         appliances = AppliancePresets.starterHousehold(),
         ratePerKwh = AppliancePresets.defaultUtility.estimatedRatePerKwh,
@@ -88,11 +97,13 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
     init {
         viewModelScope.launch {
             val saved = repository.appStateFlow.first()
+            val savedKey = repository.customGeminiApiKeyFlow.first()
             _uiState.value = buildUiState(
                 persisted = saved,
                 rateInputText = String.format(Locale.US, "%.2f", saved.ratePerKwh),
                 rateError = false,
-                isHydrated = true
+                isHydrated = true,
+                customGeminiApiKey = savedKey
             )
         }
     }
@@ -114,10 +125,26 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun setApplianceHoursExact(applianceId: String, hours: Double) {
-        val clamped = ((hours.coerceIn(0.0, 24.0)) * 10.0).roundToInt() / 10.0
+        val clamped = ((hours.coerceIn(0.0, 24.0)) * 100.0).roundToInt() / 100.0
         updateAndPersist { current ->
             val updated = current.appliances.map { item ->
                 if (item.id == applianceId) {
+                    applyDailyHoursToItem(item, clamped)
+                } else {
+                    item
+                }
+            }
+            current.copy(appliances = updated)
+        }
+    }
+
+    fun applyTipidSimulation(updatedHoursById: Map<String, Double>) {
+        if (updatedHoursById.isEmpty()) return
+        updateAndPersist { current ->
+            val updated = current.appliances.map { item ->
+                val newHours = updatedHoursById[item.id]
+                if (newHours != null) {
+                    val clamped = ((newHours.coerceIn(0.0, 24.0)) * 10.0).roundToInt() / 10.0
                     applyDailyHoursToItem(item, clamped)
                 } else {
                     item
@@ -192,6 +219,70 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    fun completeOnboarding(
+        selectedPreset: UtilityPreset?,
+        customRate: Double?,
+        selectedAppliances: List<ApplianceItem>?
+    ) {
+        val rate = when {
+            customRate != null && customRate > 0.0 -> customRate.coerceIn(0.5, 500.0)
+            selectedPreset != null -> selectedPreset.estimatedRatePerKwh
+            else -> _uiState.value.ratePerKwh
+        }
+        val formattedRate = String.format(Locale.US, "%.2f", rate)
+        updateAndPersist(
+            overrideRateText = formattedRate,
+            overrideRateError = false
+        ) { current ->
+            val nextPresetId = when {
+                customRate != null && customRate > 0.0 && selectedPreset?.id == "custom" -> "custom"
+                selectedPreset != null -> selectedPreset.id
+                else -> current.utilityPresetId
+            }
+            val nextUtilityName = when {
+                customRate != null && customRate > 0.0 && selectedPreset?.id == "custom" -> "Custom"
+                selectedPreset != null -> selectedPreset.name
+                else -> current.utilityName
+            }
+            val nextAppliances = if (!selectedAppliances.isNullOrEmpty()) {
+                selectedAppliances
+            } else {
+                current.appliances
+            }
+            current.copy(
+                utilityPresetId = nextPresetId,
+                utilityName = nextUtilityName,
+                ratePerKwh = rate,
+                appliances = nextAppliances,
+                hasCompletedOnboarding = true
+            )
+        }
+    }
+
+    fun skipOnboarding() {
+        updateAndPersist { current ->
+            current.copy(hasCompletedOnboarding = true)
+        }
+    }
+
+    fun replayOnboarding() {
+        updateAndPersist { current ->
+            current.copy(hasCompletedOnboarding = false)
+        }
+    }
+
+    fun dismissPowerBehaviorCoach() {
+        updateAndPersist { current ->
+            current.copy(seenPowerBehaviorCoach = true)
+        }
+    }
+
+    fun dismissTrueRateCoach() {
+        updateAndPersist { current ->
+            current.copy(seenTrueRateCoach = true)
+        }
+    }
+
     fun selectUtilityPreset(preset: UtilityPreset) {
         val formattedRate = String.format(Locale.US, "%.2f", preset.estimatedRatePerKwh)
         updateAndPersist(
@@ -250,7 +341,8 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
             current.copy(
                 utilityPresetId = "custom",
                 utilityName = "True Rate",
-                ratePerKwh = computed
+                ratePerKwh = computed,
+                seenTrueRateCoach = true
             )
         }
         return true
@@ -259,6 +351,17 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
     fun toggleStandbyLoad(enabled: Boolean) {
         updateAndPersist { current ->
             current.copy(standbyLoadEnabled = enabled)
+        }
+    }
+
+    fun calibrateStandbyFromVariance(recommendedKwh: Double) {
+        val clamped = recommendedKwh.coerceIn(5.0, 120.0)
+        val rounded = (clamped * 2.0).roundToInt() / 2.0
+        updateAndPersist { current ->
+            current.copy(
+                standbyLoadEnabled = true,
+                customStandbyKwh = rounded
+            )
         }
     }
 
@@ -393,9 +496,62 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    fun saveCurrentMeterCheckToHistory(customLabel: String? = null) {
+        val state = _uiState.value
+        val now = System.currentTimeMillis()
+        val defaultLabel = SimpleDateFormat("MMM d", Locale.US).format(Date(now))
+        val entryLabel = customLabel?.trim()?.takeIf { it.isNotEmpty() } ?: defaultLabel
+
+        val entry = when (state.meterReading.mode) {
+            MeterCheckMode.CUMULATIVE_DIAL -> {
+                val meter = state.meterComparison ?: return
+                MeterHistoryEntry(
+                    id = "mh_${UUID.randomUUID().toString().take(8)}",
+                    recordedAtEpochMs = now,
+                    label = entryLabel,
+                    actualKwh = meter.actualKwh,
+                    actualBill = meter.actualBill,
+                    estimatedKwh = meter.projectedPeriodKwh,
+                    varianceKwh = meter.varianceKwh
+                )
+            }
+            MeterCheckMode.MONTHLY_COMPARISON -> {
+                val monthly = state.monthlyComparison ?: return
+                MeterHistoryEntry(
+                    id = "mh_${UUID.randomUUID().toString().take(8)}",
+                    recordedAtEpochMs = now,
+                    label = entryLabel,
+                    actualKwh = monthly.thisMonthKwh,
+                    actualBill = monthly.thisMonthBill,
+                    estimatedKwh = monthly.projectedMonthlyKwh,
+                    varianceKwh = monthly.varianceVsListKwh
+                )
+            }
+        }
+
+        updateAndPersist { current ->
+            val updatedHistory = (current.meterHistory + entry).takeLast(12)
+            current.copy(meterHistory = updatedHistory)
+        }
+    }
+
+    fun deleteMeterHistoryEntry(entryId: String) {
+        updateAndPersist { current ->
+            current.copy(meterHistory = current.meterHistory.filterNot { it.id == entryId })
+        }
+    }
+
     fun cycleThemeMode() {
         updateAndPersist { current ->
             current.copy(themeMode = current.themeMode.next())
+        }
+    }
+
+    fun saveCustomGeminiApiKey(rawKey: String) {
+        val cleaned = rawKey.trim()
+        _uiState.update { it.copy(customGeminiApiKey = cleaned) }
+        viewModelScope.launch {
+            repository.saveCustomGeminiApiKey(cleaned)
         }
     }
 
@@ -416,7 +572,12 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
             meterReading = currentUi.meterReading,
             themeMode = currentUi.themeMode,
             standbyLoadEnabled = currentUi.standbyLoadEnabled,
-            discountType = currentUi.discountType
+            customStandbyKwh = currentUi.customStandbyKwh,
+            discountType = currentUi.discountType,
+            hasCompletedOnboarding = currentUi.hasCompletedOnboarding,
+            seenPowerBehaviorCoach = currentUi.seenPowerBehaviorCoach,
+            seenTrueRateCoach = currentUi.seenTrueRateCoach,
+            meterHistory = currentUi.meterHistory
         )
 
         val nextPersisted = transform(currentPersisted)
@@ -427,7 +588,8 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
             persisted = nextPersisted,
             rateInputText = nextRateText,
             rateError = nextRateError,
-            isHydrated = true
+            isHydrated = true,
+            customGeminiApiKey = currentUi.customGeminiApiKey
         )
 
         viewModelScope.launch {
@@ -439,14 +601,16 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
         persisted: PersistedAppState,
         rateInputText: String,
         rateError: Boolean,
-        isHydrated: Boolean
+        isHydrated: Boolean,
+        customGeminiApiKey: String
     ): KuryenTipidUiState {
         val summary = BillCalculator.calculateSummary(
             appliances = persisted.appliances,
             ratePerKwh = persisted.ratePerKwh,
             utilityPresetId = persisted.utilityPresetId,
             standbyLoadEnabled = persisted.standbyLoadEnabled,
-            discountType = persisted.discountType
+            discountType = persisted.discountType,
+            standbyKwhOverride = persisted.customStandbyKwh
         )
         val splitSummary = BillCalculator.calculateSplit(
             summary = summary,
@@ -501,7 +665,13 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
             meterReading = persisted.meterReading,
             themeMode = persisted.themeMode,
             standbyLoadEnabled = persisted.standbyLoadEnabled,
+            customStandbyKwh = persisted.customStandbyKwh,
             discountType = persisted.discountType,
+            hasCompletedOnboarding = persisted.hasCompletedOnboarding,
+            seenPowerBehaviorCoach = persisted.seenPowerBehaviorCoach,
+            seenTrueRateCoach = persisted.seenTrueRateCoach,
+            meterHistory = persisted.meterHistory,
+            customGeminiApiKey = customGeminiApiKey,
             billSummary = summary,
             splitSummary = splitSummary,
             meterComparison = meterComparison,

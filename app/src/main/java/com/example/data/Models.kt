@@ -255,7 +255,8 @@ data class ApplianceItem(
     val assignedMemberId: String? = null,
     val isEnabled: Boolean = true,
     val powerProfile: PowerProfile? = null,
-    val usagePattern: UsagePattern? = null
+    val usagePattern: UsagePattern? = null,
+    val prefersMinutesInput: Boolean = false
 ) {
     fun resolvedPowerProfile(): PowerProfile {
         if (powerProfile != null) return powerProfile
@@ -282,7 +283,8 @@ data class AppliancePreset(
     val defaultDutyCycle: Double,
     val isInverter: Boolean,
     val icon: ApplianceIcon,
-    val powerProfile: PowerProfile
+    val powerProfile: PowerProfile,
+    val prefersMinutesInput: Boolean = false
 )
 
 data class UtilityPreset(
@@ -305,6 +307,17 @@ data class MeterReadingState(
 )
 
 @JsonClass(generateAdapter = true)
+data class MeterHistoryEntry(
+    val id: String,
+    val recordedAtEpochMs: Long,
+    val label: String,
+    val actualKwh: Double,
+    val actualBill: Double,
+    val estimatedKwh: Double,
+    val varianceKwh: Double
+)
+
+@JsonClass(generateAdapter = true)
 data class PersistedAppState(
     val appliances: List<ApplianceItem>,
     val utilityPresetId: String,
@@ -316,7 +329,12 @@ data class PersistedAppState(
     val meterReading: MeterReadingState = MeterReadingState(),
     val themeMode: ThemeMode = ThemeMode.LIGHT,
     val standbyLoadEnabled: Boolean = false,
-    val discountType: DiscountType = DiscountType.NONE
+    val customStandbyKwh: Double = 15.0,
+    val discountType: DiscountType = DiscountType.NONE,
+    val hasCompletedOnboarding: Boolean = false,
+    val seenPowerBehaviorCoach: Boolean = false,
+    val seenTrueRateCoach: Boolean = false,
+    val meterHistory: List<MeterHistoryEntry> = emptyList()
 ) {
     companion object {
         fun defaultMembers(): List<HouseholdMember> = listOf(

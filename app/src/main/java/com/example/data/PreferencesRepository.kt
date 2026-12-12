@@ -49,6 +49,18 @@ class PreferencesRepository(context: Context) {
             }
         }
 
+    val customGeminiApiKeyFlow: Flow<String> = dataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+        .map { prefs ->
+            prefs[KEY_CUSTOM_GEMINI_API_KEY].orEmpty()
+        }
+
     suspend fun saveState(state: PersistedAppState) {
         val json = stateAdapter.toJson(state)
         dataStore.edit { prefs ->
@@ -56,7 +68,19 @@ class PreferencesRepository(context: Context) {
         }
     }
 
+    suspend fun saveCustomGeminiApiKey(apiKey: String) {
+        val trimmed = apiKey.trim()
+        dataStore.edit { prefs ->
+            if (trimmed.isEmpty()) {
+                prefs.remove(KEY_CUSTOM_GEMINI_API_KEY)
+            } else {
+                prefs[KEY_CUSTOM_GEMINI_API_KEY] = trimmed
+            }
+        }
+    }
+
     companion object {
         private val KEY_APP_STATE = stringPreferencesKey("persisted_app_state_v1")
+        private val KEY_CUSTOM_GEMINI_API_KEY = stringPreferencesKey("custom_gemini_api_key")
     }
 }

@@ -7,13 +7,16 @@ import kotlin.math.round
 
 enum class ScanMode {
     SPEC_LABEL,
-    APPLIANCE
+    APPLIANCE,
+    MODEL_NUMBER
 }
 
 enum class ScanSourceType {
     RATING_PLATE,
     DOE_QR,
     VISUAL_ESTIMATE,
+    MODEL_LOOKUP,
+    GUIDED_ESTIMATE,
     QUICK_PICK
 }
 
@@ -38,7 +41,9 @@ data class ScanConfirmationCandidate(
     val iconKey: String = ApplianceIcon.PLUG.key,
     val supportsInverter: Boolean = true,
     val isInverterDefault: Boolean = false,
-    val suggestedProfile: PowerProfile = PowerProfile.Steady(1.0)
+    val suggestedProfile: PowerProfile = PowerProfile.Steady(1.0),
+    val defaultHoursPerDay: Double = 4.0,
+    val prefersMinutesInput: Boolean = false
 )
 
 object WattageParser {

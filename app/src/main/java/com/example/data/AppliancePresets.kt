@@ -141,16 +141,38 @@ object AppliancePresets {
             defaultDutyCycle = 0.65,
             isInverter = false,
             icon = ApplianceIcon.SHIRT,
-            powerProfile = PowerProfile.ThermostatCycling(onRatio = 0.65)
+            powerProfile = PowerProfile.ThermostatCycling(onRatio = 0.65),
+            prefersMinutesInput = true
         ),
         AppliancePreset(
             name = "Electric Kettle",
             defaultWatts = 1500.0,
-            defaultHoursPerDay = 0.5,
+            defaultHoursPerDay = 0.25,
             defaultDutyCycle = 1.0,
             isInverter = false,
             icon = ApplianceIcon.DROPLETS,
-            powerProfile = PowerProfile.Steady(loadFactor = 1.0)
+            powerProfile = PowerProfile.Steady(loadFactor = 1.0),
+            prefersMinutesInput = true
+        ),
+        AppliancePreset(
+            name = "Microwave Oven",
+            defaultWatts = 1100.0,
+            defaultHoursPerDay = 0.25,
+            defaultDutyCycle = 1.0,
+            isInverter = false,
+            icon = ApplianceIcon.UTENSILS,
+            powerProfile = PowerProfile.Steady(loadFactor = 1.0),
+            prefersMinutesInput = true
+        ),
+        AppliancePreset(
+            name = "Shower Water Heater",
+            defaultWatts = 3500.0,
+            defaultHoursPerDay = 0.25,
+            defaultDutyCycle = 1.0,
+            isInverter = false,
+            icon = ApplianceIcon.DROPLETS,
+            powerProfile = PowerProfile.Steady(loadFactor = 1.0),
+            prefersMinutesInput = true
         ),
         AppliancePreset(
             name = "Wi-Fi Router",
