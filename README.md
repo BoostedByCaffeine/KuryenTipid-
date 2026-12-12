@@ -1,52 +1,45 @@
 # KuryenTipid
 
-**KuryenTipid** is a fast, offline-first native Android electricity bill estimator built with Kotlin, Jetpack Compose, and Material 3 for Philippine households, students, dormers, and seniors.
+**KuryenTipid** is a fast, 100% offline native Android electricity bill estimator built with Kotlin, Jetpack Compose, and Material 3 for Philippine households, students, dormers, and seniors.
 
-It translates everyday appliance usage into clear daily and monthly peso (`₱`) and kWh estimates, splits shared and personal loads across roommates or family members, cross-checks estimates against actual electric meter readings, and exports clean monochrome breakdown cards.
+It models realistic appliance physics across daily or weekly schedules, scans wattage rating plates and appliances completely offline via on-device ML, splits shared and personal loads across household members, cross-checks actual electric meter dials or month-over-month bills, and exports clean monochrome breakdown cards.
 
 ---
 
 ## Features
 
 - **Home & Live Bill Estimator**
-  - Pre-loaded with a Philippine starter household (Stand/Desk Fan, Inverter Refrigerator, Rice Cooker, LED Light Bulbs, Wi-Fi Router) defaulted to **CASURECO I (`₱12.40/kWh`)**.
-  - Instant recalculation of **Estimated Monthly Bill**, **Daily Cost**, and **Monthly Usage (kWh)** using `48dp` `-` / `+` daily-hour steppers (`0.5h` increments).
-  - Visual monochrome proportion bars and semantic wattage draw badges (`Low draw` / `High draw`).
-- **Add / Edit Appliance Modal**
-  - **11 Quick-Pick Philippine Presets** with realistic default wattages and runtime hours.
-  - Custom fields for Name, Wattage (`W`), Quantity, Hours/Day (`0.5–24h`), Days/Week (`1–7d`), **Inverter Compressor** duty-cycle factor (`50%`, `65%`, `80%`), uniform monochrome vector icon picker, and **Shared vs. Member** assignment.
-- **Rates & Household Bill Splitter**
-  - Editable `₱/kWh` input with quick-fill presets for **CASURECO I–IV**, **MERALCO**, **VECO**, **Davao Light**, and **Custom** (labeled as editable estimates).
-  - **Even Split** (`1–20` people) and **Shared + Personal Split** (shared appliances divided equally across household members plus each member's assigned personal appliances).
-- **Meter Reading Cross-Check**
-  - Compare consecutive **Previous** and **Current** kWh meter readings over a configurable billing period (`1–60` days) against your appliance list projection, highlighting `kWh` and `₱` variance.
+  - Pre-loaded Philippine starter household defaulted to **CASURECO I (`₱12.50/kWh`)** with a branded **boostedbycaffeine Studios** splash intro.
+  - Rounded **Estimated Monthly Bill** with realistic **±12% estimate range**, daily cost, and monthly kWh usage.
+  - Quick **On/Off what-if toggle** per appliance, `48dp` `-` / `+` daily-hour steppers (`0.5h` increments) with haptic ticks, **tap-to-type exact hours (`0.0–24.0h`)** dialog, calibrated **High draw** badges, and **swipe-to-delete** with a 4-second **Undo** snackbar.
+- **Offline Camera Wattage & Appliance Scanner**
+  - **Spec Label Mode (ML Kit Text Recognition + Barcode/QR):** Reads `W`, `kW`, `V × A × 0.85`, and Philippine DOE energy label QR codes offline with 2-frame stabilization and torch toggle.
+  - **Appliance Mode (MediaPipe EfficientNet-Lite0):** Recognizes everyday household appliances on-device and looks up realistic Philippine wattage defaults, plus 1-tap quick chips and a Confirmation Bottom Sheet.
+- **Physics-Accurate Power Profiles & Weekly Schedules**
+  - **13 DOE/Meralco-Calibrated Presets** supporting 5 physics models: `Steady`, `ThermostatCycling`, `InverterAircon` (pull-down + maintenance), `TwoStageThermal` (cook + keep-warm), and `DirectEnergyPerCycle`.
+  - Flexible usage schedules: **Daily Avg**, **Weekday / Weekend**, and **7-Day Custom (Mon–Sun)**.
+- **Rates, Adjustments, Discounts & Household Bill Splitter**
+  - Late-2026 editable Philippine utility presets (**CASURECO I–IV**, **MERALCO** with automatic 200/300/400+ kWh tier step-ups, **VECO**, **ALECO**, **Davao Light**, **Custom**).
+  - **True Rate Helper** (`Last Total Bill ₱ ÷ Last Total kWh`), **Standby Phantom Load Toggle** (`+15 kWh/mo`), and **≤100 kWh Discounts** (**Senior Citizen 5%** & **ERC Lifeline 4Ps**).
+  - **Even Split** (`1–20` people) and **Shared + Personal Split**.
+- **Two-Mode Meter Cross-Check**
+  - **Cumulative Dial Mode:** Handles consecutive kWh dial readings (`1–60` billing days) with automatic 4/5/6-digit meter rollover confirmation.
+  - **Compare Monthly kWh Mode:** Compares last month's vs. this month's billed kWh (supporting decreases, `%` delta, and `₱` difference).
 - **Shareable Monochrome Breakdown Card**
-  - Preview and share a high-resolution monochrome PNG receipt card via Android's native share sheet (zero storage permissions required) or export as plain text.
+  - Preview and share a monochrome PNG receipt card via Android's native share sheet (zero storage permissions) or plain text.
 - **All-Ages Ergonomics & Theme Modes**
-  - **Plus Jakarta Sans** bundled locally with tabular numerals (`tnum`) so figures stay steady during stepper taps.
-  - `14sp` minimum metadata text floor, `48dp` minimum touch targets, adaptive `NavigationBar` / `NavigationRail` layout, and a top-bar switcher for **Light**, **OLED Dark**, and **System** themes.
-
----
-
-## Calculation Formulas
-
-For each appliance $i$:
-
-$$\text{Daily kWh}_i = \frac{\text{Watts}_i \times \text{HoursPerDay}_i \times \text{Quantity}_i \times \text{DutyCycle}_i}{1000}$$
-
-$$\text{Monthly kWh}_i = \text{Daily kWh}_i \times \left(\frac{\text{DaysPerWeek}_i}{7} \times 30\right)$$
-
-$$\text{Monthly Cost}_i = \text{Monthly kWh}_i \times \text{RatePerKwh}$$
+  - Bundled **Plus Jakarta Sans** with tabular numerals (`tnum`), `14sp` metadata floor, `48dp` minimum touch targets, adaptive `NavigationBar` / `NavigationRail`, and **Light / OLED Dark / System** theme modes.
 
 ---
 
 ## Tech Stack
 
-- **Language & UI:** Kotlin, Jetpack Compose, Material Design 3
-- **Architecture:** MVVM (`AndroidViewModel` + `StateFlow`) with pure-Kotlin calculation engine (`BillCalculator`)
-- **Local Persistence:** Jetpack DataStore Preferences + Moshi JSON serialization (100% offline, zero login)
-- **Testing:** JUnit 4 + Robolectric (`BillCalculatorTest`, `ExampleRobolectricTest`)
-- **CI/CD:** GitHub Actions (`.github/workflows/android-build.yml`) running `./gradlew testDebugUnitTest` and `./gradlew assembleDebug` to upload `app-debug.apk` artifacts
+- **Language & UI:** Kotlin, Jetpack Compose, Material Design 3, AndroidX Core SplashScreen
+- **Architecture:** MVVM (`AndroidViewModel` + `StateFlow`) with pure-Kotlin `BillCalculator` physics engine
+- **On-Device ML & Vision:** CameraX 1.5, ML Kit Text Recognition & Barcode Scanning, MediaPipe Tasks Vision (`efficientnet_lite0.tflite`) — 100% offline
+- **Local Persistence:** Jetpack DataStore Preferences + Moshi JSON serialization (zero login, zero cloud)
+- **Testing:** JUnit 4 + Robolectric (`BillCalculatorTest`, `WattageParserTest`, `ExampleRobolectricTest`)
+- **CI/CD:** GitHub Actions (`.github/workflows/android-build.yml`) running `./gradlew testDebugUnitTest` and `./gradlew assembleDebug`
 
 ---
 

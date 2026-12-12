@@ -1,5 +1,8 @@
 <resources>
     <string name="app_name">KuryenTipid</string>
+    <string name="splash_tagline">Know your bill before it arrives.</string>
+    <string name="studio_name">boostedbycaffeine</string>
+    <string name="studio_sublabel">STUDIOS</string>
 
     <!-- Navigation -->
     <string name="nav_home">Home</string>
@@ -19,16 +22,26 @@
     <string name="monthly_energy_label">Monthly Usage</string>
     <string name="appliances_section_title">Appliances</string>
     <string name="add_appliance_cta">Add Appliance</string>
+    <string name="scan_wattage_cta">Scan Wattage</string>
     <string name="empty_appliances_title">No appliances listed yet</string>
-    <string name="empty_appliances_subtitle">Add your household devices or load the starter Philippine household to see instant peso estimates.</string>
+    <string name="empty_appliances_subtitle">Add your household devices, scan a spec sticker, or load the starter Philippine household to see instant peso estimates.</string>
     <string name="restore_starter_household">Load Starter Household</string>
     <string name="cd_decrease_hours">Decrease daily hours by 0.5</string>
     <string name="cd_increase_hours">Increase daily hours by 0.5</string>
     <string name="cd_edit_rate">Edit utility rate</string>
+    <string name="cd_toggle_appliance">Enable or disable appliance</string>
+    <string name="cd_delete_appliance">Remove appliance</string>
     <string name="badge_shared">Shared</string>
     <string name="badge_inverter">Inverter</string>
+    <string name="badge_off">Off</string>
+    <string name="badge_weekly">Weekly</string>
     <string name="tier_high_draw">High draw</string>
     <string name="tier_low_draw">Low draw</string>
+    <string name="snackbar_undo">Undo</string>
+    <string name="snackbar_removed_prefix">Removed</string>
+    <string name="manual_hours_dialog_title">Set Daily Hours</string>
+    <string name="manual_hours_dialog_hint">Enter hours per day (0.0 – 24.0)</string>
+    <string name="manual_hours_apply">Apply</string>
 
     <!-- Add / Edit Appliance Sheet -->
     <string name="sheet_add_appliance">Add Appliance</string>
@@ -40,10 +53,22 @@
     <string name="field_quantity">Quantity</string>
     <string name="field_hours_per_day">Hours per Day</string>
     <string name="field_days_per_week">Days per Week</string>
+    <string name="field_usage_pattern">Usage Pattern</string>
+    <string name="usage_pattern_daily">Daily Avg</string>
+    <string name="usage_pattern_weekday_weekend">Wkday / Wkend</string>
+    <string name="usage_pattern_custom_7_day">7-Day</string>
+    <string name="usage_pattern_tip">Tip: If usage varies (e.g., 2h today, 3h tomorrow), enter the average (2.5h) or switch to Weekly Schedule.</string>
+    <string name="field_weekday_hours">Mon–Fri (hrs/day)</string>
+    <string name="field_weekend_hours">Sat–Sun (hrs/day)</string>
+    <string name="field_power_profile">Power Behavior</string>
+    <string name="profile_steady">Steady Load</string>
+    <string name="profile_thermostat">Cycling / Non-Inverter</string>
+    <string name="profile_inverter_ac">Inverter Aircon</string>
+    <string name="profile_rice_cooker">Rice Cooker (2-Stage)</string>
+    <string name="profile_direct_cycle">Per-Cycle / Ref</string>
     <string name="field_icon">Icon</string>
-    <string name="field_inverter_toggle">Inverter Compressor</string>
-    <string name="field_inverter_subtitle">Applies realistic compressor duty-cycle factor instead of constant 100% draw.</string>
-    <string name="field_duty_cycle">Duty Cycle</string>
+    <string name="field_inverter_toggle">Inverter / Cycling Load</string>
+    <string name="field_inverter_subtitle">Models realistic compressor or thermostat duty cycles instead of 100% constant draw.</string>
     <string name="field_bill_assignment">Bill Assignment</string>
     <string name="action_save">Save Appliance</string>
     <string name="action_delete">Remove Appliance</string>
@@ -52,11 +77,23 @@
     <string name="error_wattage_invalid">Enter a valid wattage greater than 0.</string>
     <string name="error_hours_invalid">Enter hours between 0 and 24.</string>
 
-    <!-- Rates & Bill Split Screen -->
+    <!-- Rates, Adjustments & Bill Split Screen -->
     <string name="rates_section_title">Utility Rate</string>
-    <string name="rates_estimate_notice">Preset figures are editable estimates—monthly generation charges change every billing cycle.</string>
+    <string name="rates_estimate_notice">Late-2026 preset figures are editable estimates—monthly generation charges change every billing cycle.</string>
     <string name="field_rate_per_kwh">Rate per kWh (₱)</string>
     <string name="error_rate_invalid">Enter a valid rate greater than 0.</string>
+    <string name="adjustments_section_title">Bill Adjustments &amp; Discounts</string>
+    <string name="true_rate_title">True Rate Helper</string>
+    <string name="true_rate_subtitle">Divide your last total bill by total kWh so all charges—not just generation—are included.</string>
+    <string name="field_last_bill_peso">Last Total Bill (₱)</string>
+    <string name="field_last_bill_kwh">Last Total kWh</string>
+    <string name="action_apply_true_rate">Apply True Rate</string>
+    <string name="standby_toggle_title">Standby Phantom Load (+15 kWh/mo)</string>
+    <string name="standby_toggle_subtitle">Accounts for ≈21W continuous draw from chargers, idle TVs, and smart plugs.</string>
+    <string name="discounts_title">Residential Discounts (≤ 100 kWh)</string>
+    <string name="discount_none">None</string>
+    <string name="discount_senior">Senior (5%)</string>
+    <string name="discount_lifeline">Lifeline 4Ps</string>
     <string name="split_section_title">Household Bill Splitter</string>
     <string name="split_mode_even">Even Split</string>
     <string name="split_mode_shared_personal">Shared + Personal</string>
@@ -64,7 +101,6 @@
     <string name="split_per_person_monthly">Per Person (Monthly)</string>
     <string name="split_per_person_daily">Per Person (Daily)</string>
     <string name="split_shared_pool">Shared Appliances Pool</string>
-    <string name="split_personal_loads">Personal Appliances</string>
     <string name="split_add_member">Add Member</string>
     <string name="split_member_name_hint">Member name</string>
     <string name="split_assign_hint">Tap an appliance on Home to assign it to a member, or switch assignment below.</string>
@@ -72,12 +108,18 @@
 
     <!-- Meter Reading Cross-Check Screen -->
     <string name="meter_section_title">Meter Reading Cross-Check</string>
-    <string name="meter_subtitle">Compare two consecutive electric meter readings against your appliance list estimate.</string>
-    <string name="field_previous_reading">Previous Reading (kWh)</string>
-    <string name="field_current_reading">Current Reading (kWh)</string>
+    <string name="meter_subtitle">Verify cumulative electric meter dials or compare last month\'s kWh directly against this month.</string>
+    <string name="meter_tab_cumulative">Cumulative Dial</string>
+    <string name="meter_tab_monthly">Compare Monthly kWh</string>
+    <string name="field_previous_reading">Previous Dial Reading (kWh)</string>
+    <string name="field_current_reading">Current Dial Reading (kWh)</string>
+    <string name="field_last_month_kwh">Last Month Total (kWh)</string>
+    <string name="field_this_month_kwh">This Month Total (kWh)</string>
     <string name="field_billing_days">Billing Period (Days)</string>
-    <string name="error_meter_order">Current reading must be equal to or greater than previous reading.</string>
-    <string name="error_days_invalid">Billing period must be at least 1 day.</string>
+    <string name="meter_rollover_title">Current dial is lower than previous</string>
+    <string name="meter_rollover_body">Electric meter dials normally count up. Confirm dial rollover (e.g., 9995 → 0045), or switch to Compare Monthly kWh if you entered last month vs. this month\'s totals.</string>
+    <string name="meter_confirm_rollover">Confirm Dial Rollover</string>
+    <string name="meter_switch_to_monthly">Compare Monthly kWh Instead</string>
     <string name="meter_actual_usage">Actual Meter Usage</string>
     <string name="meter_actual_bill">Actual Meter Bill</string>
     <string name="meter_daily_average">Daily Average</string>
@@ -87,6 +129,26 @@
     <string name="meter_variance_over">Actual meter is higher than your appliance estimate. Check standby loads, AC runtime, or water heaters.</string>
     <string name="meter_variance_under">Actual meter is lower than your appliance estimate. Your inverter or daily usage may be more efficient than entered.</string>
     <string name="meter_variance_matched">Your appliance list closely matches your actual electric meter reading.</string>
+
+    <!-- Offline Wattage Scanner -->
+    <string name="scanner_title">Offline Wattage Scanner</string>
+    <string name="scanner_mode_label">Spec Label</string>
+    <string name="scanner_mode_appliance">Appliance</string>
+    <string name="scanner_cd_torch">Toggle flashlight</string>
+    <string name="scanner_cd_close">Close scanner</string>
+    <string name="scanner_hint_label">Point at the spec sticker (\'W\', \'kW\', or \'V / A\') or DOE energy QR code.</string>
+    <string name="scanner_hint_appliance">Center the appliance in the frame for an offline visual estimate.</string>
+    <string name="scanner_permission_title">Camera access needed</string>
+    <string name="scanner_permission_body">KuryenTipid uses your camera 100% offline on this device to read rating plates, DOE QR labels, and identify appliances. Nothing is uploaded.</string>
+    <string name="scanner_permission_grant">Allow Camera</string>
+    <string name="scanner_quick_chips_label">Quick-pick common appliances</string>
+    <string name="scanner_confirm_title">Detected Appliance</string>
+    <string name="scanner_badge_rating_plate">From Rating Plate</string>
+    <string name="scanner_badge_doe_qr">DOE Energy QR</string>
+    <string name="scanner_badge_visual">Visual Estimate</string>
+    <string name="scanner_badge_quick_pick">Quick Pick</string>
+    <string name="scanner_add_to_estimator">Continue to Estimator</string>
+    <string name="scanner_rescan">Scan Again</string>
 
     <!-- Share Breakdown Sheet -->
     <string name="share_sheet_title">Share Bill Breakdown</string>

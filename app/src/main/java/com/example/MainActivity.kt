@@ -4,6 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -42,14 +45,22 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,10 +71,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.ApplianceItem
 import com.example.data.ThemeMode
+import com.example.scanner.WattageScannerScreen
 import com.example.ui.AppDestination
 import com.example.ui.KuryenTipidViewModel
 import com.example.ui.screens.AddApplianceSheet
@@ -71,11 +84,16 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.MeterCheckScreen
 import com.example.ui.screens.RatesAndSplitScreen
 import com.example.ui.screens.ShareSummarySheet
+import com.example.ui.screens.SplashScreen
 import com.example.ui.theme.KuryenTipidTheme
 import com.example.ui.theme.LocalKuryenTipidColors
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
@@ -122,11 +140,24 @@ fun KuryenTipidApp(
     viewModel: KuryenTipidViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    var splashElapsed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(1200L)
+        splashElapsed = true
+    }
 
     var currentDestination by rememberSaveable { mutableStateOf(AppDestination.HOME) }
     var showApplianceSheet by rememberSaveable { mutableStateOf(false) }
     var editingApplianceId by rememberSaveable { mutableStateOf<String?>(null) }
+    var scannedPrefillItem by remember { mutableStateOf<ApplianceItem?>(null) }
+    var showScanner by rememberSaveable { mutableStateOf(false) }
     var showShareSheet by rememberSaveable { mutableStateOf(false) }
+
+    val undoLabel = stringResource(R.string.snackbar_undo)
+    val removedPrefix = stringResource(R.string.snackbar_removed_prefix)
 
     val editingAppliance: ApplianceItem? = editingApplianceId?.let { id ->
         uiState.appliances.firstOrNull { it.id == id }
@@ -140,6 +171,17 @@ fun KuryenTipidApp(
 
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
+                snackbarHost = {
+                    SnackbarHost(hostState = snackbarHostState) { data ->
+                        Snackbar(
+                            snackbarData = data,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            actionColor = MaterialTheme.colorScheme.onPrimary,
+                            shape = MaterialTheme.shapes.medium
+                        )
+                    }
+                },
                 topBar = {
                     Column {
                         TopAppBar(
@@ -304,12 +346,39 @@ fun KuryenTipidApp(
                             AppDestination.HOME -> HomeScreen(
                                 uiState = uiState,
                                 onRatePillClick = { currentDestination = AppDestination.RATES_AND_SPLIT },
+                                onToggleEnabled = viewModel::toggleApplianceEnabled,
                                 onAdjustHours = viewModel::adjustApplianceHours,
+                                onSetHoursExact = viewModel::setApplianceHoursExact,
+                                onSwipeDelete = { item ->
+                                    val removed = viewModel.deleteAppliance(item.id)
+                                    if (removed != null) {
+                                        coroutineScope.launch {
+                                            snackbarHostState.currentSnackbarData?.dismiss()
+                                            val result = withTimeoutOrNull(4000L) {
+                                                snackbarHostState.showSnackbar(
+                                                    message = "$removedPrefix ${removed.name}",
+                                                    actionLabel = undoLabel,
+                                                    duration = SnackbarDuration.Indefinite
+                                                )
+                                            }
+                                            if (result == SnackbarResult.ActionPerformed) {
+                                                viewModel.undoLastDelete()
+                                            } else {
+                                                snackbarHostState.currentSnackbarData?.dismiss()
+                                            }
+                                        }
+                                    }
+                                },
                                 onEditAppliance = { item ->
+                                    scannedPrefillItem = null
                                     editingApplianceId = item.id
                                     showApplianceSheet = true
                                 },
+                                onScanWattageClick = {
+                                    showScanner = true
+                                },
                                 onAddApplianceClick = {
+                                    scannedPrefillItem = null
                                     editingApplianceId = null
                                     showApplianceSheet = true
                                 },
@@ -320,6 +389,11 @@ fun KuryenTipidApp(
                                 uiState = uiState,
                                 onSelectUtilityPreset = viewModel::selectUtilityPreset,
                                 onRateInputChange = viewModel::updateRateInput,
+                                onApplyTrueRate = { lastBill, lastKwh ->
+                                    viewModel.applyTrueRate(lastBill, lastKwh)
+                                },
+                                onToggleStandbyLoad = viewModel::toggleStandbyLoad,
+                                onSelectDiscount = viewModel::setDiscountType,
                                 onSplitModeChange = viewModel::setSplitMode,
                                 onAdjustEvenSplitCount = viewModel::adjustEvenSplitCount,
                                 onAddMember = viewModel::addMember,
@@ -331,8 +405,13 @@ fun KuryenTipidApp(
 
                             AppDestination.METER_CHECK -> MeterCheckScreen(
                                 uiState = uiState,
+                                onModeChange = viewModel::setMeterCheckMode,
                                 onPreviousChange = viewModel::updateMeterPrevious,
                                 onCurrentChange = viewModel::updateMeterCurrent,
+                                onConfirmRollover = viewModel::confirmMeterRollover,
+                                onSwitchToMonthlyPrefilled = viewModel::switchToMonthlyComparisonPrefilled,
+                                onLastMonthChange = viewModel::updateLastMonthKwh,
+                                onThisMonthChange = viewModel::updateThisMonthKwh,
                                 onAdjustBillingDays = viewModel::adjustMeterBillingDays,
                                 onBackToHome = { currentDestination = AppDestination.HOME }
                             )
@@ -341,23 +420,56 @@ fun KuryenTipidApp(
                 }
             }
 
+            if (showScanner) {
+                WattageScannerScreen(
+                    onClose = { showScanner = false },
+                    onConfirmedCandidate = { candidateItem ->
+                        showScanner = false
+                        editingApplianceId = null
+                        scannedPrefillItem = candidateItem
+                        showApplianceSheet = true
+                    }
+                )
+            }
+
             if (showApplianceSheet) {
                 AddApplianceSheet(
                     editingItem = editingAppliance,
+                    prefillItem = scannedPrefillItem,
                     members = uiState.members,
                     onDismiss = {
                         showApplianceSheet = false
                         editingApplianceId = null
+                        scannedPrefillItem = null
                     },
                     onSave = { item ->
                         viewModel.upsertAppliance(item)
                         showApplianceSheet = false
                         editingApplianceId = null
+                        scannedPrefillItem = null
                     },
                     onDelete = { id ->
-                        viewModel.deleteAppliance(id)
+                        val removed = viewModel.deleteAppliance(id)
                         showApplianceSheet = false
                         editingApplianceId = null
+                        scannedPrefillItem = null
+                        if (removed != null) {
+                            coroutineScope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                val result = withTimeoutOrNull(4000L) {
+                                    snackbarHostState.showSnackbar(
+                                        message = "$removedPrefix ${removed.name}",
+                                        actionLabel = undoLabel,
+                                        duration = SnackbarDuration.Indefinite
+                                    )
+                                }
+                                if (result == SnackbarResult.ActionPerformed) {
+                                    viewModel.undoLastDelete()
+                                } else {
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                }
+                            }
+                        }
                     }
                 )
             }
@@ -367,6 +479,13 @@ fun KuryenTipidApp(
                     uiState = uiState,
                     onDismiss = { showShareSheet = false }
                 )
+            }
+
+            AnimatedVisibility(
+                visible = !splashElapsed || !uiState.isHydrated,
+                exit = fadeOut(animationSpec = tween(durationMillis = 260))
+            ) {
+                SplashScreen()
             }
         }
     }

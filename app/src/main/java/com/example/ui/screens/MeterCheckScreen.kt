@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,8 +19,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.MeterCheckMode
 import com.example.data.VarianceStatus
 import com.example.ui.Formatters
 import com.example.ui.KuryenTipidUiState
@@ -43,8 +48,13 @@ import kotlin.math.roundToInt
 @Composable
 fun MeterCheckScreen(
     uiState: KuryenTipidUiState,
+    onModeChange: (MeterCheckMode) -> Unit,
     onPreviousChange: (String) -> Unit,
     onCurrentChange: (String) -> Unit,
+    onConfirmRollover: (Boolean, Int?) -> Unit,
+    onSwitchToMonthlyPrefilled: () -> Unit,
+    onLastMonthChange: (String) -> Unit,
+    onThisMonthChange: (String) -> Unit,
     onAdjustBillingDays: (Int) -> Unit,
     onBackToHome: () -> Unit,
     modifier: Modifier = Modifier
@@ -52,7 +62,7 @@ fun MeterCheckScreen(
     BackHandler(onBack = onBackToHome)
 
     val extendedColors = LocalKuryenTipidColors.current
-    val comparison = uiState.meterComparison
+    val mode = uiState.meterReading.mode
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -91,63 +101,189 @@ fun MeterCheckScreen(
                             )
                         }
 
-                        OutlinedTextField(
-                            value = uiState.meterReading.previousKwhText,
-                            onValueChange = onPreviousChange,
-                            label = { Text(stringResource(R.string.field_previous_reading)) },
-                            placeholder = { Text("e.g. 1420.5") },
-                            suffix = { Text("kWh") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("meter_previous_input")
-                        )
-
-                        OutlinedTextField(
-                            value = uiState.meterReading.currentKwhText,
-                            onValueChange = onCurrentChange,
-                            label = { Text(stringResource(R.string.field_current_reading)) },
-                            placeholder = { Text("e.g. 1545.0") },
-                            suffix = { Text("kWh") },
-                            isError = uiState.meterOrderError,
-                            supportingText = if (uiState.meterOrderError) {
-                                { Text(stringResource(R.string.error_meter_order)) }
-                            } else null,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("meter_current_input")
-                        )
-
+                        // 2-Tab Mode Toggle: Cumulative Meter Dial vs. Compare Monthly kWh
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = stringResource(R.string.field_billing_days),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                            MeterModeTab(
+                                label = stringResource(R.string.meter_tab_cumulative),
+                                selected = mode == MeterCheckMode.CUMULATIVE_DIAL,
+                                onClick = { onModeChange(MeterCheckMode.CUMULATIVE_DIAL) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("meter_tab_cumulative")
                             )
-                            StepperControl(
-                                valueText = "${uiState.meterReading.billingDays}d",
-                                onDecrement = { onAdjustBillingDays(-1) },
-                                onIncrement = { onAdjustBillingDays(1) },
-                                decrementEnabled = uiState.meterReading.billingDays > 1,
-                                incrementEnabled = uiState.meterReading.billingDays < 60,
-                                decrementContentDescription = "Decrease billing days",
-                                incrementContentDescription = "Increase billing days",
-                                decrementTestTag = "meter_days_dec",
-                                incrementTestTag = "meter_days_inc"
+                            MeterModeTab(
+                                label = stringResource(R.string.meter_tab_monthly),
+                                selected = mode == MeterCheckMode.MONTHLY_COMPARISON,
+                                onClick = { onModeChange(MeterCheckMode.MONTHLY_COMPARISON) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("meter_tab_monthly")
+                            )
+                        }
+
+                        if (mode == MeterCheckMode.CUMULATIVE_DIAL) {
+                            OutlinedTextField(
+                                value = uiState.meterReading.previousKwhText,
+                                onValueChange = onPreviousChange,
+                                label = { Text(stringResource(R.string.field_previous_reading)) },
+                                placeholder = { Text("e.g. 1420.5") },
+                                suffix = { Text("kWh") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("meter_previous_input")
+                            )
+
+                            OutlinedTextField(
+                                value = uiState.meterReading.currentKwhText,
+                                onValueChange = onCurrentChange,
+                                label = { Text(stringResource(R.string.field_current_reading)) },
+                                placeholder = { Text("e.g. 1545.0") },
+                                suffix = { Text("kWh") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("meter_current_input")
+                            )
+
+                            if (uiState.meterRolloverPrompt) {
+                                Surface(
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = extendedColors.accentHighContainer,
+                                    border = BorderStroke(1.dp, extendedColors.accentHigh),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("meter_rollover_card")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.meter_rollover_title),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = extendedColors.accentHigh
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.meter_rollover_body),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            MeterModeTab(
+                                                label = "4-digit (9999)",
+                                                selected = uiState.meterReading.rolloverDialDigits == 4,
+                                                onClick = { onConfirmRollover(false, 4) },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            MeterModeTab(
+                                                label = "5-digit (99999)",
+                                                selected = uiState.meterReading.rolloverDialDigits == 5,
+                                                onClick = { onConfirmRollover(false, 5) },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                        Button(
+                                            onClick = { onConfirmRollover(true, null) },
+                                            shape = MaterialTheme.shapes.small,
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = MaterialTheme.colorScheme.primary,
+                                                contentColor = MaterialTheme.colorScheme.onPrimary
+                                            ),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(48.dp)
+                                                .testTag("confirm_rollover_button")
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.meter_confirm_rollover),
+                                                style = MaterialTheme.typography.labelLarge
+                                            )
+                                        }
+                                        OutlinedButton(
+                                            onClick = onSwitchToMonthlyPrefilled,
+                                            shape = MaterialTheme.shapes.small,
+                                            border = BorderStroke(1.dp, extendedColors.border),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(48.dp)
+                                                .testTag("switch_to_monthly_button")
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.meter_switch_to_monthly),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.field_billing_days),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                StepperControl(
+                                    valueText = "${uiState.meterReading.billingDays}d",
+                                    onDecrement = { onAdjustBillingDays(-1) },
+                                    onIncrement = { onAdjustBillingDays(1) },
+                                    decrementEnabled = uiState.meterReading.billingDays > 1,
+                                    incrementEnabled = uiState.meterReading.billingDays < 60,
+                                    decrementContentDescription = "Decrease billing days",
+                                    incrementContentDescription = "Increase billing days",
+                                    decrementTestTag = "meter_days_dec",
+                                    incrementTestTag = "meter_days_inc"
+                                )
+                            }
+                        } else {
+                            // Compare Monthly kWh Mode (accepts lower current values cleanly!)
+                            OutlinedTextField(
+                                value = uiState.meterReading.lastMonthKwhText,
+                                onValueChange = onLastMonthChange,
+                                label = { Text(stringResource(R.string.field_last_month_kwh)) },
+                                placeholder = { Text("e.g. 180") },
+                                suffix = { Text("kWh") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("meter_last_month_input")
+                            )
+
+                            OutlinedTextField(
+                                value = uiState.meterReading.thisMonthKwhText,
+                                onValueChange = onThisMonthChange,
+                                label = { Text(stringResource(R.string.field_this_month_kwh)) },
+                                placeholder = { Text("e.g. 140") },
+                                suffix = { Text("kWh") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("meter_this_month_input")
                             )
                         }
                     }
                 }
             }
 
-            if (comparison != null) {
+            // Results for Mode 1: Cumulative Dial
+            if (mode == MeterCheckMode.CUMULATIVE_DIAL && uiState.meterComparison != null) {
+                val comparison = uiState.meterComparison
                 item(key = "meter_results") {
                     Surface(
                         shape = MaterialTheme.shapes.large,
@@ -176,8 +312,9 @@ fun MeterCheckScreen(
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.testTag("meter_actual_bill_value")
                                 )
+                                val rolloverSuffix = if (comparison.usedRollover) " • Rollover applied" else ""
                                 Text(
-                                    text = "${uiState.utilityName} • ${Formatters.rate(uiState.ratePerKwh)}",
+                                    text = "${uiState.utilityName} • ${Formatters.rate(uiState.billSummary.effectiveRatePerKwh)}$rolloverSuffix",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -311,6 +448,132 @@ fun MeterCheckScreen(
                     }
                 }
             }
+
+            // Results for Mode 2: Compare Monthly kWh
+            if (mode == MeterCheckMode.MONTHLY_COMPARISON && uiState.monthlyComparison != null) {
+                val monthly = uiState.monthlyComparison
+
+                item(key = "monthly_comparison_card") {
+                    val (badgeBg, badgeFg) = when (monthly.status) {
+                        VarianceStatus.UNDER -> extendedColors.accentLowContainer to extendedColors.accentLow
+                        VarianceStatus.OVER -> extendedColors.accentHighContainer to extendedColors.accentHigh
+                        VarianceStatus.MATCHED -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurface
+                    }
+                    Surface(
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, extendedColors.border),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("monthly_comparison_card")
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "MONTH-OVER-MONTH CHANGE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = badgeBg
+                                ) {
+                                    Text(
+                                        text = Formatters.signedPercent(monthly.percentChange),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = badgeFg,
+                                        modifier = Modifier
+                                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                                            .testTag("monthly_percent_badge")
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = Formatters.signedPeso(monthly.deltaPesos),
+                                style = MaterialTheme.typography.displayLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "${Formatters.signedKwh(monthly.deltaKwh)} vs. last month at ${Formatters.rate(uiState.billSummary.effectiveRatePerKwh)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            HorizontalDivider(thickness = 1.dp, color = extendedColors.border)
+
+                            val maxKwh = max(
+                                max(monthly.lastMonthKwh, monthly.thisMonthKwh),
+                                monthly.projectedMonthlyKwh
+                            ).coerceAtLeast(1.0)
+
+                            ComparisonBarRow(
+                                label = "Last Month",
+                                valueText = "${Formatters.kwh(monthly.lastMonthKwh)} • ${Formatters.peso(monthly.lastMonthBill)}",
+                                fraction = (monthly.lastMonthKwh / maxKwh).toFloat().coerceIn(0f, 1f),
+                                fillColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                trackColor = extendedColors.barTrack
+                            )
+
+                            ComparisonBarRow(
+                                label = "This Month",
+                                valueText = "${Formatters.kwh(monthly.thisMonthKwh)} • ${Formatters.peso(monthly.thisMonthBill)}",
+                                fraction = (monthly.thisMonthKwh / maxKwh).toFloat().coerceIn(0f, 1f),
+                                fillColor = extendedColors.barFill,
+                                trackColor = extendedColors.barTrack
+                            )
+
+                            ComparisonBarRow(
+                                label = stringResource(R.string.meter_projected_label),
+                                valueText = "${Formatters.kwh(monthly.projectedMonthlyKwh)} • ${Formatters.peso(monthly.projectedMonthlyBill)}",
+                                fraction = (monthly.projectedMonthlyKwh / maxKwh).toFloat().coerceIn(0f, 1f),
+                                fillColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                trackColor = extendedColors.barTrack
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MeterModeTab(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val extendedColors = LocalKuryenTipidColors.current
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.small,
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(
+            1.dp,
+            if (selected) MaterialTheme.colorScheme.primary else extendedColors.border
+        ),
+        modifier = modifier.defaultMinSize(minHeight = 48.dp)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }

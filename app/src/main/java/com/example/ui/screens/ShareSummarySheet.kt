@@ -53,8 +53,10 @@ fun ShareSummarySheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val extendedColors = LocalKuryenTipidColors.current
     val context = LocalContext.current
+    val summary = uiState.billSummary
 
-    val topBreakdowns = uiState.billSummary.breakdowns
+    val topBreakdowns = summary.breakdowns
+        .filter { it.item.isEnabled }
         .sortedByDescending { it.monthlyCost }
         .take(5)
 
@@ -118,7 +120,7 @@ fun ShareSummarySheet(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "${uiState.utilityName} • ${Formatters.rate(uiState.ratePerKwh)}",
+                            text = "${uiState.utilityName} • ${Formatters.rate(summary.effectiveRatePerKwh)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -126,22 +128,40 @@ fun ShareSummarySheet(
 
                     HorizontalDivider(thickness = 1.dp, color = extendedColors.border)
 
-                    Column {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = stringResource(R.string.estimated_monthly_bill),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = Formatters.peso(uiState.billSummary.totalMonthlyCost),
+                            text = Formatters.pesoRounded(summary.roundedMonthlyCost),
                             style = MaterialTheme.typography.displayMedium,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "${Formatters.peso(uiState.billSummary.totalDailyCost)}/day • ${Formatters.kwh(uiState.billSummary.totalMonthlyKwh)}",
+                            text = "~${Formatters.pesoRounded(summary.estimateLowCost)} – ${Formatters.pesoRounded(summary.estimateHighCost)} est. (±12%)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "${Formatters.peso(summary.totalDailyCost)}/day • ${Formatters.kwh(summary.totalMonthlyKwh)}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (summary.standbyMonthlyKwh > 0.0 || (summary.discountEligible && summary.discountAmount > 0.0)) {
+                            val notes = buildList {
+                                if (summary.standbyMonthlyKwh > 0.0) add("Standby +${Formatters.kwh(summary.standbyMonthlyKwh)}")
+                                if (summary.discountEligible && summary.discountAmount > 0.0) {
+                                    add("Discount -${Formatters.peso(summary.discountAmount)}")
+                                }
+                            }.joinToString(" • ")
+                            Text(
+                                text = notes,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
 
                     if (topBreakdowns.isNotEmpty()) {

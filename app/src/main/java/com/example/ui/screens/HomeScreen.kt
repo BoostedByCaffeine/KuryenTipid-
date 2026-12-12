@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,14 +21,26 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -39,21 +52,30 @@ import com.example.data.BillSplitMode
 import com.example.ui.KuryenTipidUiState
 import com.example.ui.components.ApplianceCard
 import com.example.ui.components.HeroBillCard
+import com.example.ui.components.ManualHoursDialog
 import com.example.ui.theme.LocalKuryenTipidColors
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     uiState: KuryenTipidUiState,
     onRatePillClick: () -> Unit,
+    onToggleEnabled: (String) -> Unit,
     onAdjustHours: (String, Double) -> Unit,
+    onSetHoursExact: (String, Double) -> Unit,
+    onSwipeDelete: (ApplianceItem) -> Unit,
     onEditAppliance: (ApplianceItem) -> Unit,
+    onScanWattageClick: () -> Unit,
     onAddApplianceClick: () -> Unit,
     onRestoreStarterHousehold: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val extendedColors = LocalKuryenTipidColors.current
+    val haptics = LocalHapticFeedback.current
     val memberNameById = uiState.members.associate { it.id to it.name }
     val sharedLabel = stringResource(R.string.badge_shared)
+
+    var manualHoursTarget by remember { mutableStateOf<ApplianceItem?>(null) }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -80,16 +102,17 @@ fun HomeScreen(
                     HeroBillCard(
                         summary = uiState.billSummary,
                         utilityName = uiState.utilityName,
-                        ratePerKwh = uiState.ratePerKwh,
+                        discountType = uiState.discountType,
                         onRatePillClick = onRatePillClick
                     )
                 }
 
                 item(key = "appliances_header") {
+                    val activeCount = uiState.appliances.count { it.isEnabled }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 8.dp, bottom = 2.dp),
+                            .padding(top = 6.dp, bottom = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -99,8 +122,8 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "${uiState.appliances.size} items",
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = "$activeCount of ${uiState.appliances.size} active • Swipe left to remove",
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -172,27 +195,105 @@ fun HomeScreen(
                             null
                         }
 
-                        ApplianceCard(
-                            breakdown = breakdown,
-                            ownerLabel = ownerLabel,
-                            onDecrementHours = { onAdjustHours(breakdown.item.id, -0.5) },
-                            onIncrementHours = { onAdjustHours(breakdown.item.id, 0.5) },
-                            onCardClick = { onEditAppliance(breakdown.item) }
+                        val dismissState = rememberSwipeToDismissBoxState(
+                            confirmValueChange = { value ->
+                                if (value == SwipeToDismissBoxValue.EndToStart) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSwipeDelete(breakdown.item)
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
                         )
+
+                        LaunchedEffect(dismissState.targetValue) {
+                            if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                        }
+
+                        SwipeToDismissBox(
+                            state = dismissState,
+                            enableDismissFromStartToEnd = false,
+                            enableDismissFromEndToStart = true,
+                            modifier = Modifier.animateItem(),
+                            backgroundContent = {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(MaterialTheme.shapes.medium)
+                                        .background(MaterialTheme.colorScheme.error)
+                                        .padding(horizontal = 24.dp),
+                                    contentAlignment = Alignment.CenterEnd
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.cd_delete_appliance),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.onError
+                                        )
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_delete),
+                                            contentDescription = stringResource(R.string.cd_delete_appliance),
+                                            tint = MaterialTheme.colorScheme.onError,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        ) {
+                            ApplianceCard(
+                                breakdown = breakdown,
+                                ownerLabel = ownerLabel,
+                                onToggleEnabled = { onToggleEnabled(breakdown.item.id) },
+                                onDecrementHours = { onAdjustHours(breakdown.item.id, -0.5) },
+                                onIncrementHours = { onAdjustHours(breakdown.item.id, 0.5) },
+                                onTapHours = { manualHoursTarget = breakdown.item },
+                                onCardClick = { onEditAppliance(breakdown.item) }
+                            )
+                        }
                     }
                 }
             }
 
-            // Full-width 56dp primary bottom CTA
+            // Side-by-side one-handed bottom action bar: Scan Wattage + Add Appliance
             Surface(
                 color = MaterialTheme.colorScheme.background,
                 border = BorderStroke(1.dp, extendedColors.border)
             ) {
-                Box(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    OutlinedButton(
+                        onClick = onScanWattageClick,
+                        shape = MaterialTheme.shapes.medium,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp)
+                            .testTag("scan_wattage_button")
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_scanner),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.scan_wattage_cta),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+
                     Button(
                         onClick = onAddApplianceClick,
                         shape = MaterialTheme.shapes.medium,
@@ -201,7 +302,7 @@ fun HomeScreen(
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
                         modifier = Modifier
-                            .fillMaxWidth()
+                            .weight(1.1f)
                             .height(56.dp)
                             .testTag("add_appliance_button")
                     ) {
@@ -210,7 +311,7 @@ fun HomeScreen(
                             contentDescription = null,
                             modifier = Modifier.size(20.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.add_appliance_cta),
                             style = MaterialTheme.typography.labelLarge
@@ -219,5 +320,17 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    manualHoursTarget?.let { target ->
+        ManualHoursDialog(
+            title = "${target.name} — ${stringResource(R.string.manual_hours_dialog_title)}",
+            initialHours = target.resolvedUsagePattern().effectiveDailyAverage(),
+            onDismiss = { manualHoursTarget = null },
+            onConfirm = { newHours ->
+                onSetHoursExact(target.id, newHours)
+                manualHoursTarget = null
+            }
+        )
     }
 }

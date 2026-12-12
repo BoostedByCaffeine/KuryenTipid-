@@ -9,12 +9,16 @@ import com.example.data.BillCalculator
 import com.example.data.BillSplitMode
 import com.example.data.BillSplitSummary
 import com.example.data.BillSummary
+import com.example.data.DiscountType
 import com.example.data.HouseholdMember
+import com.example.data.MeterCheckMode
 import com.example.data.MeterComparisonResult
 import com.example.data.MeterReadingState
+import com.example.data.MonthlyKwhComparisonResult
 import com.example.data.PersistedAppState
 import com.example.data.PreferencesRepository
 import com.example.data.ThemeMode
+import com.example.data.UsagePattern
 import com.example.data.UtilityPreset
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,7 +36,13 @@ enum class AppDestination(val route: String) {
     METER_CHECK("meter_check")
 }
 
+data class DeletedApplianceUndo(
+    val item: ApplianceItem,
+    val index: Int
+)
+
 data class KuryenTipidUiState(
+    val isHydrated: Boolean = false,
     val appliances: List<ApplianceItem> = AppliancePresets.starterHousehold(),
     val utilityPresetId: String = AppliancePresets.defaultUtility.id,
     val utilityName: String = AppliancePresets.defaultUtility.name,
@@ -44,21 +54,26 @@ data class KuryenTipidUiState(
     val members: List<HouseholdMember> = PersistedAppState.defaultMembers(),
     val meterReading: MeterReadingState = MeterReadingState(),
     val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val standbyLoadEnabled: Boolean = false,
+    val discountType: DiscountType = DiscountType.NONE,
     val billSummary: BillSummary = BillCalculator.calculateSummary(
-        AppliancePresets.starterHousehold(),
-        AppliancePresets.defaultUtility.estimatedRatePerKwh
+        appliances = AppliancePresets.starterHousehold(),
+        ratePerKwh = AppliancePresets.defaultUtility.estimatedRatePerKwh,
+        utilityPresetId = AppliancePresets.defaultUtility.id
     ),
     val splitSummary: BillSplitSummary = BillCalculator.calculateSplit(
         summary = BillCalculator.calculateSummary(
-            AppliancePresets.starterHousehold(),
-            AppliancePresets.defaultUtility.estimatedRatePerKwh
+            appliances = AppliancePresets.starterHousehold(),
+            ratePerKwh = AppliancePresets.defaultUtility.estimatedRatePerKwh,
+            utilityPresetId = AppliancePresets.defaultUtility.id
         ),
         mode = BillSplitMode.EVEN,
         evenMemberCount = 2,
         members = PersistedAppState.defaultMembers()
     ),
     val meterComparison: MeterComparisonResult? = null,
-    val meterOrderError: Boolean = false
+    val meterRolloverPrompt: Boolean = false,
+    val monthlyComparison: MonthlyKwhComparisonResult? = null
 )
 
 class KuryenTipidViewModel(application: Application) : AndroidViewModel(application) {
@@ -68,13 +83,16 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
     private val _uiState = MutableStateFlow(KuryenTipidUiState())
     val uiState: StateFlow<KuryenTipidUiState> = _uiState.asStateFlow()
 
+    private var lastDeleted: DeletedApplianceUndo? = null
+
     init {
         viewModelScope.launch {
             val saved = repository.appStateFlow.first()
             _uiState.value = buildUiState(
                 persisted = saved,
                 rateInputText = String.format(Locale.US, "%.2f", saved.ratePerKwh),
-                rateError = false
+                rateError = false,
+                isHydrated = true
             )
         }
     }
@@ -83,12 +101,50 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
         updateAndPersist { current ->
             val updated = current.appliances.map { item ->
                 if (item.id == applianceId) {
-                    val raw = (item.hoursPerDay + deltaHours).coerceIn(0.0, 24.0)
+                    val baseHours = item.resolvedUsagePattern().effectiveDailyAverage()
+                    val raw = (baseHours + deltaHours).coerceIn(0.0, 24.0)
                     val snapped = (raw * 2.0).roundToInt() / 2.0
-                    item.copy(hoursPerDay = snapped)
+                    applyDailyHoursToItem(item, snapped)
                 } else {
                     item
                 }
+            }
+            current.copy(appliances = updated)
+        }
+    }
+
+    fun setApplianceHoursExact(applianceId: String, hours: Double) {
+        val clamped = ((hours.coerceIn(0.0, 24.0)) * 10.0).roundToInt() / 10.0
+        updateAndPersist { current ->
+            val updated = current.appliances.map { item ->
+                if (item.id == applianceId) {
+                    applyDailyHoursToItem(item, clamped)
+                } else {
+                    item
+                }
+            }
+            current.copy(appliances = updated)
+        }
+    }
+
+    private fun applyDailyHoursToItem(item: ApplianceItem, newHours: Double): ApplianceItem {
+        val currentPattern = item.resolvedUsagePattern()
+        val nextPattern = when (currentPattern) {
+            is UsagePattern.DailyAverage -> currentPattern.copy(hoursPerDay = newHours)
+            is UsagePattern.WeekdayWeekend, is UsagePattern.Custom7Day ->
+                UsagePattern.DailyAverage(hoursPerDay = newHours, daysPerWeek = 7)
+        }
+        return item.copy(
+            hoursPerDay = newHours,
+            daysPerWeek = (nextPattern as UsagePattern.DailyAverage).daysPerWeek,
+            usagePattern = nextPattern
+        )
+    }
+
+    fun toggleApplianceEnabled(applianceId: String) {
+        updateAndPersist { current ->
+            val updated = current.appliances.map { item ->
+                if (item.id == applianceId) item.copy(isEnabled = !item.isEnabled) else item
             }
             current.copy(appliances = updated)
         }
@@ -106,9 +162,27 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun deleteAppliance(applianceId: String) {
+    fun deleteAppliance(applianceId: String): ApplianceItem? {
+        val currentList = _uiState.value.appliances
+        val index = currentList.indexOfFirst { it.id == applianceId }
+        if (index < 0) return null
+        val removed = currentList[index]
+        lastDeleted = DeletedApplianceUndo(item = removed, index = index)
         updateAndPersist { current ->
             current.copy(appliances = current.appliances.filterNot { it.id == applianceId })
+        }
+        return removed
+    }
+
+    fun undoLastDelete() {
+        val undo = lastDeleted ?: return
+        lastDeleted = null
+        updateAndPersist { current ->
+            if (current.appliances.any { it.id == undo.item.id }) return@updateAndPersist current
+            val mutable = current.appliances.toMutableList()
+            val insertAt = undo.index.coerceIn(0, mutable.size)
+            mutable.add(insertAt, undo.item)
+            current.copy(appliances = mutable)
         }
     }
 
@@ -165,6 +239,35 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    fun applyTrueRate(lastBillPesos: Double, lastTotalKwh: Double): Boolean {
+        if (lastBillPesos <= 0.0 || lastTotalKwh <= 0.0) return false
+        val computed = (lastBillPesos / lastTotalKwh).coerceIn(0.5, 500.0)
+        val formatted = String.format(Locale.US, "%.2f", computed)
+        updateAndPersist(
+            overrideRateText = formatted,
+            overrideRateError = false
+        ) { current ->
+            current.copy(
+                utilityPresetId = "custom",
+                utilityName = "True Rate",
+                ratePerKwh = computed
+            )
+        }
+        return true
+    }
+
+    fun toggleStandbyLoad(enabled: Boolean) {
+        updateAndPersist { current ->
+            current.copy(standbyLoadEnabled = enabled)
+        }
+    }
+
+    fun setDiscountType(discountType: DiscountType) {
+        updateAndPersist { current ->
+            current.copy(discountType = discountType)
+        }
+    }
+
     fun setSplitMode(mode: BillSplitMode) {
         updateAndPersist { current ->
             current.copy(splitMode = mode)
@@ -187,17 +290,6 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
                 name = trimmed
             )
             current.copy(members = current.members + nextMember)
-        }
-    }
-
-    fun renameMember(memberId: String, newName: String) {
-        val trimmed = newName.trim()
-        if (trimmed.isEmpty()) return
-        updateAndPersist { current ->
-            val updated = current.members.map { member ->
-                if (member.id == memberId) member.copy(name = trimmed) else member
-            }
-            current.copy(members = updated)
         }
     }
 
@@ -224,17 +316,73 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    fun setMeterCheckMode(mode: MeterCheckMode) {
+        updateAndPersist { current ->
+            current.copy(meterReading = current.meterReading.copy(mode = mode))
+        }
+    }
+
+    fun switchToMonthlyComparisonPrefilled() {
+        updateAndPersist { current ->
+            val prev = current.meterReading.previousKwhText
+            val curr = current.meterReading.currentKwhText
+            current.copy(
+                meterReading = current.meterReading.copy(
+                    mode = MeterCheckMode.MONTHLY_COMPARISON,
+                    lastMonthKwhText = prev.ifBlank { current.meterReading.lastMonthKwhText },
+                    thisMonthKwhText = curr.ifBlank { current.meterReading.thisMonthKwhText },
+                    rolloverConfirmed = false
+                )
+            )
+        }
+    }
+
     fun updateMeterPrevious(input: String) {
         val cleaned = input.filter { it.isDigit() || it == '.' }
         updateAndPersist { current ->
-            current.copy(meterReading = current.meterReading.copy(previousKwhText = cleaned))
+            current.copy(
+                meterReading = current.meterReading.copy(
+                    previousKwhText = cleaned,
+                    rolloverConfirmed = false
+                )
+            )
         }
     }
 
     fun updateMeterCurrent(input: String) {
         val cleaned = input.filter { it.isDigit() || it == '.' }
         updateAndPersist { current ->
-            current.copy(meterReading = current.meterReading.copy(currentKwhText = cleaned))
+            current.copy(
+                meterReading = current.meterReading.copy(
+                    currentKwhText = cleaned,
+                    rolloverConfirmed = false
+                )
+            )
+        }
+    }
+
+    fun confirmMeterRollover(confirmed: Boolean, dialDigits: Int? = null) {
+        updateAndPersist { current ->
+            current.copy(
+                meterReading = current.meterReading.copy(
+                    rolloverConfirmed = confirmed,
+                    rolloverDialDigits = dialDigits ?: current.meterReading.rolloverDialDigits
+                )
+            )
+        }
+    }
+
+    fun updateLastMonthKwh(input: String) {
+        val cleaned = input.filter { it.isDigit() || it == '.' }
+        updateAndPersist { current ->
+            current.copy(meterReading = current.meterReading.copy(lastMonthKwhText = cleaned))
+        }
+    }
+
+    fun updateThisMonthKwh(input: String) {
+        val cleaned = input.filter { it.isDigit() || it == '.' }
+        updateAndPersist { current ->
+            current.copy(meterReading = current.meterReading.copy(thisMonthKwhText = cleaned))
         }
     }
 
@@ -266,7 +414,9 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
             evenSplitCount = currentUi.evenSplitCount,
             members = currentUi.members,
             meterReading = currentUi.meterReading,
-            themeMode = currentUi.themeMode
+            themeMode = currentUi.themeMode,
+            standbyLoadEnabled = currentUi.standbyLoadEnabled,
+            discountType = currentUi.discountType
         )
 
         val nextPersisted = transform(currentPersisted)
@@ -276,7 +426,8 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
         _uiState.value = buildUiState(
             persisted = nextPersisted,
             rateInputText = nextRateText,
-            rateError = nextRateError
+            rateError = nextRateError,
+            isHydrated = true
         )
 
         viewModelScope.launch {
@@ -287,11 +438,15 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
     private fun buildUiState(
         persisted: PersistedAppState,
         rateInputText: String,
-        rateError: Boolean
+        rateError: Boolean,
+        isHydrated: Boolean
     ): KuryenTipidUiState {
         val summary = BillCalculator.calculateSummary(
             appliances = persisted.appliances,
-            ratePerKwh = persisted.ratePerKwh
+            ratePerKwh = persisted.ratePerKwh,
+            utilityPresetId = persisted.utilityPresetId,
+            standbyLoadEnabled = persisted.standbyLoadEnabled,
+            discountType = persisted.discountType
         )
         val splitSummary = BillCalculator.calculateSplit(
             summary = summary,
@@ -302,13 +457,30 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
 
         val prev = persisted.meterReading.previousKwhText.toDoubleOrNull()
         val curr = persisted.meterReading.currentKwhText.toDoubleOrNull()
-        val orderError = prev != null && curr != null && curr < prev
-        val meterComparison = if (prev != null && curr != null && !orderError) {
+        val isLowerDial = prev != null && curr != null && curr < prev
+        val rolloverPrompt = isLowerDial && !persisted.meterReading.rolloverConfirmed
+
+        val meterComparison = if (prev != null && curr != null && (!isLowerDial || persisted.meterReading.rolloverConfirmed)) {
             BillCalculator.calculateMeterComparison(
                 previousKwh = prev,
                 currentKwh = curr,
                 billingDays = persisted.meterReading.billingDays,
-                ratePerKwh = persisted.ratePerKwh,
+                ratePerKwh = summary.effectiveRatePerKwh,
+                estimatedMonthlyKwh = summary.totalMonthlyKwh,
+                allowRollover = persisted.meterReading.rolloverConfirmed,
+                rolloverDialDigits = persisted.meterReading.rolloverDialDigits
+            )
+        } else {
+            null
+        }
+
+        val lastMonth = persisted.meterReading.lastMonthKwhText.toDoubleOrNull()
+        val thisMonth = persisted.meterReading.thisMonthKwhText.toDoubleOrNull()
+        val monthlyComparison = if (lastMonth != null && thisMonth != null) {
+            BillCalculator.calculateMonthlyComparison(
+                lastMonthKwh = lastMonth,
+                thisMonthKwh = thisMonth,
+                ratePerKwh = summary.effectiveRatePerKwh,
                 estimatedMonthlyKwh = summary.totalMonthlyKwh
             )
         } else {
@@ -316,6 +488,7 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
         }
 
         return KuryenTipidUiState(
+            isHydrated = isHydrated,
             appliances = persisted.appliances,
             utilityPresetId = persisted.utilityPresetId,
             utilityName = persisted.utilityName,
@@ -327,10 +500,13 @@ class KuryenTipidViewModel(application: Application) : AndroidViewModel(applicat
             members = persisted.members,
             meterReading = persisted.meterReading,
             themeMode = persisted.themeMode,
+            standbyLoadEnabled = persisted.standbyLoadEnabled,
+            discountType = persisted.discountType,
             billSummary = summary,
             splitSummary = splitSummary,
             meterComparison = meterComparison,
-            meterOrderError = orderError
+            meterRolloverPrompt = rolloverPrompt,
+            monthlyComparison = monthlyComparison
         )
     }
 }

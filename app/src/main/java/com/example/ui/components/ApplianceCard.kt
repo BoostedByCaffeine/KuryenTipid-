@@ -21,21 +21,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.ApplianceBreakdown
 import com.example.data.ApplianceIcon
 import com.example.data.DrawTier
+import com.example.data.PowerProfile
+import com.example.data.UsagePattern
 import com.example.ui.Formatters
 import com.example.ui.theme.LocalKuryenTipidColors
 
@@ -44,17 +51,24 @@ import com.example.ui.theme.LocalKuryenTipidColors
 fun ApplianceCard(
     breakdown: ApplianceBreakdown,
     ownerLabel: String?,
+    onToggleEnabled: () -> Unit,
     onDecrementHours: () -> Unit,
     onIncrementHours: () -> Unit,
+    onTapHours: () -> Unit,
     onCardClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val extendedColors = LocalKuryenTipidColors.current
     val item = breakdown.item
     val iconSpec = ApplianceIcon.fromKey(item.iconKey)
+    val pattern = item.resolvedUsagePattern()
+    val profile = item.resolvedPowerProfile()
+    val effectiveHours = pattern.effectiveDailyAverage()
+    val isWeeklyCustom = pattern !is UsagePattern.DailyAverage
+    val toggleDesc = stringResource(R.string.cd_toggle_appliance)
 
     val animatedShare by animateFloatAsState(
-        targetValue = breakdown.shareFraction.coerceIn(0f, 1f),
+        targetValue = if (item.isEnabled) breakdown.shareFraction.coerceIn(0f, 1f) else 0f,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "appliance_share_bar"
     )
@@ -71,141 +85,166 @@ fun ApplianceCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .alpha(if (item.isEnabled) 1f else 0.52f)
                 .padding(16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    border = BorderStroke(1.dp, extendedColors.border),
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            painter = painterResource(id = iconSpec.drawableRes),
-                            contentDescription = item.name,
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
+                Icon(
+                    painter = painterResource(id = iconSpec.drawableRes),
+                    contentDescription = item.name,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(24.dp)
+                )
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = item.name,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        val qtyText = if (item.quantity > 1) " ×${item.quantity}" else ""
-                        val daysText = if (item.daysPerWeek < 7) " • ${item.daysPerWeek}d/wk" else ""
-                        Text(
-                            text = "${Formatters.watts(item.watts)}$qtyText$daysText",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        if (item.isInverter) {
-                            MetadataPill(
-                                text = stringResource(R.string.badge_inverter),
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        if (ownerLabel != null) {
-                            MetadataPill(
-                                text = ownerLabel,
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-
-                        when (breakdown.drawTier) {
-                            DrawTier.HIGH -> MetadataPill(
-                                text = stringResource(R.string.tier_high_draw),
-                                containerColor = extendedColors.accentHighContainer,
-                                contentColor = extendedColors.accentHigh
-                            )
-                            DrawTier.LOW -> MetadataPill(
-                                text = stringResource(R.string.tier_low_draw),
-                                containerColor = extendedColors.accentLowContainer,
-                                contentColor = extendedColors.accentLow
-                            )
-                            DrawTier.MODERATE -> Unit
-                        }
-                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    // Combined single-line metadata: "65W × 2 • 27.3 kWh"
+                    val qtyPart = if (item.quantity > 1) " × ${item.quantity}" else ""
+                    Text(
+                        text = "${Formatters.watts(item.watts)}$qtyPart • ${Formatters.kwh(breakdown.monthlyKwh)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "${Formatters.pesoCompact(breakdown.monthlyCost)}/mo",
+                        text = if (item.isEnabled) "${Formatters.pesoCompact(breakdown.monthlyCost)}/mo" else "₱0/mo",
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = Formatters.percent(breakdown.shareFraction),
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = if (item.isEnabled) Formatters.percent(breakdown.shareFraction) else stringResource(R.string.badge_off),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            // Concise semantic tags only when relevant (zero clutter)
+            val showBadges = breakdown.isHighDraw ||
+                breakdown.drawTier == DrawTier.LOW ||
+                isWeeklyCustom ||
+                ownerLabel != null ||
+                profile is PowerProfile.InverterAircon ||
+                profile is PowerProfile.DirectEnergyPerCycle
 
-            // Monochrome editorial proportion bar
+            if (showBadges) {
+                Spacer(modifier = Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (breakdown.isHighDraw) {
+                        MetadataPill(
+                            text = stringResource(R.string.tier_high_draw),
+                            containerColor = extendedColors.accentHighContainer,
+                            contentColor = extendedColors.accentHigh
+                        )
+                    } else if (breakdown.drawTier == DrawTier.LOW) {
+                        MetadataPill(
+                            text = stringResource(R.string.tier_low_draw),
+                            containerColor = extendedColors.accentLowContainer,
+                            contentColor = extendedColors.accentLow
+                        )
+                    }
+                    if (profile is PowerProfile.InverterAircon || item.isInverter) {
+                        MetadataPill(
+                            text = stringResource(R.string.badge_inverter),
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (isWeeklyCustom) {
+                        MetadataPill(
+                            text = stringResource(R.string.badge_weekly),
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (ownerLabel != null) {
+                        MetadataPill(
+                            text = ownerLabel,
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Monochrome proportion bar
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(6.dp)
+                    .height(5.dp)
                     .clip(RoundedCornerShape(3.dp))
                     .background(extendedColors.barTrack)
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(animatedShare.coerceAtLeast(if (breakdown.monthlyCost > 0) 0.02f else 0f))
+                        .fillMaxWidth(animatedShare.coerceAtLeast(if (item.isEnabled && breakdown.monthlyCost > 0) 0.02f else 0f))
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(3.dp))
                         .background(extendedColors.barFill)
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
+            // Bottom Control Row: Quick On/Off Switch + Tappable Hours Stepper
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = Formatters.kwh(breakdown.monthlyKwh),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                Switch(
+                    checked = item.isEnabled,
+                    onCheckedChange = { onToggleEnabled() },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary
+                    ),
+                    modifier = Modifier
+                        .semantics { contentDescription = "$toggleDesc: ${item.name}" }
+                        .testTag("toggle_appliance_${item.id}")
                 )
 
-                StepperControl(
-                    valueText = "${Formatters.hours(item.hoursPerDay)}/day",
-                    onDecrement = onDecrementHours,
-                    onIncrement = onIncrementHours,
-                    decrementEnabled = item.hoursPerDay > 0.0,
-                    incrementEnabled = item.hoursPerDay < 24.0,
-                    decrementContentDescription = stringResource(R.string.cd_decrease_hours),
-                    incrementContentDescription = stringResource(R.string.cd_increase_hours),
-                    decrementTestTag = "decrement_hours_${item.id}",
-                    incrementTestTag = "increment_hours_${item.id}"
-                )
+                if (profile is PowerProfile.DirectEnergyPerCycle) {
+                    Text(
+                        text = "${String.format(java.util.Locale.US, "%.1f", profile.cyclesPerWeek)} cycles/wk",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    StepperControl(
+                        valueText = "${Formatters.hours(effectiveHours)}/day",
+                        onDecrement = onDecrementHours,
+                        onIncrement = onIncrementHours,
+                        onValueClick = onTapHours,
+                        decrementEnabled = item.isEnabled && effectiveHours > 0.0,
+                        incrementEnabled = item.isEnabled && effectiveHours < 24.0,
+                        decrementContentDescription = stringResource(R.string.cd_decrease_hours),
+                        incrementContentDescription = stringResource(R.string.cd_increase_hours),
+                        valueTestTag = "manual_hours_${item.id}",
+                        decrementTestTag = "decrement_hours_${item.id}",
+                        incrementTestTag = "increment_hours_${item.id}"
+                    )
+                }
             }
         }
     }

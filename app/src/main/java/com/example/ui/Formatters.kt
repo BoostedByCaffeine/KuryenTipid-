@@ -15,6 +15,8 @@ object Formatters {
 
     fun peso(amount: Double): String = "₱${pesoWithCents.format(amount)}"
 
+    fun pesoRounded(amount: Double): String = "₱${pesoWhole.format(amount.roundToInt())}"
+
     fun pesoCompact(amount: Double): String {
         return if (amount >= 100.0) {
             "₱${pesoWhole.format(amount.roundToInt())}"
@@ -36,7 +38,7 @@ object Formatters {
     }
 
     fun hours(hours: Double): String {
-        val rounded = (hours * 2.0).roundToInt() / 2.0
+        val rounded = (hours * 10.0).roundToInt() / 10.0
         return if (rounded % 1.0 == 0.0) {
             "${rounded.toInt()}h"
         } else {
@@ -47,6 +49,11 @@ object Formatters {
     fun percent(fraction: Float): String {
         val pct = (fraction * 100f).roundToInt()
         return "$pct%"
+    }
+
+    fun signedPercent(percentValue: Double): String {
+        val sign = if (percentValue > 0.05) "+" else if (percentValue < -0.05) "-" else ""
+        return String.format(Locale.US, "%s%.1f%%", sign, abs(percentValue))
     }
 
     fun signedKwh(value: Double): String {

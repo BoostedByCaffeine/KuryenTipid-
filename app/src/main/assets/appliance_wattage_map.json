@@ -1,0 +1,23 @@
+{
+  "electric fan": { "displayName": "Stand / Desk Fan", "defaultWatts": 65, "minWatts": 25, "maxWatts": 90, "supportsInverter": true, "inverterMultiplier": 0.65, "iconKey": "ic_fan" },
+  "fan": { "displayName": "Stand / Desk Fan", "defaultWatts": 65, "minWatts": 25, "maxWatts": 90, "supportsInverter": true, "inverterMultiplier": 0.65, "iconKey": "ic_fan" },
+  "refrigerator": { "displayName": "Refrigerator", "defaultWatts": 120, "minWatts": 80, "maxWatts": 350, "supportsInverter": true, "inverterMultiplier": 0.60, "iconKey": "ic_snowflake" },
+  "icebox": { "displayName": "Refrigerator", "defaultWatts": 120, "minWatts": 80, "maxWatts": 350, "supportsInverter": true, "inverterMultiplier": 0.60, "iconKey": "ic_snowflake" },
+  "microwave": { "displayName": "Microwave Oven", "defaultWatts": 1000, "minWatts": 700, "maxWatts": 1500, "supportsInverter": false, "inverterMultiplier": 1.0, "iconKey": "ic_utensils" },
+  "washer": { "displayName": "Washing Machine", "defaultWatts": 500, "minWatts": 300, "maxWatts": 1200, "supportsInverter": true, "inverterMultiplier": 0.70, "iconKey": "ic_droplets" },
+  "washing machine": { "displayName": "Washing Machine", "defaultWatts": 500, "minWatts": 300, "maxWatts": 1200, "supportsInverter": true, "inverterMultiplier": 0.70, "iconKey": "ic_droplets" },
+  "iron": { "displayName": "Flat Iron (Plantsa)", "defaultWatts": 1000, "minWatts": 800, "maxWatts": 1800, "supportsInverter": false, "inverterMultiplier": 1.0, "iconKey": "ic_shirt" },
+  "television": { "displayName": "Smart TV (43\")", "defaultWatts": 75, "minWatts": 40, "maxWatts": 180, "supportsInverter": false, "inverterMultiplier": 1.0, "iconKey": "ic_tv" },
+  "monitor": { "displayName": "Desktop PC + Monitor", "defaultWatts": 220, "minWatts": 40, "maxWatts": 450, "supportsInverter": false, "inverterMultiplier": 1.0, "iconKey": "ic_laptop" },
+  "screen": { "displayName": "Smart TV (43\")", "defaultWatts": 75, "minWatts": 40, "maxWatts": 180, "supportsInverter": false, "inverterMultiplier": 1.0, "iconKey": "ic_tv" },
+  "laptop": { "displayName": "Laptop + Charger", "defaultWatts": 65, "minWatts": 30, "maxWatts": 140, "supportsInverter": false, "inverterMultiplier": 1.0, "iconKey": "ic_laptop" },
+  "notebook": { "displayName": "Laptop + Charger", "defaultWatts": 65, "minWatts": 30, "maxWatts": 140, "supportsInverter": false, "inverterMultiplier": 1.0, "iconKey": "ic_laptop" },
+  "desktop computer": { "displayName": "Desktop PC + Monitor", "defaultWatts": 250, "minWatts": 150, "maxWatts": 600, "supportsInverter": false, "inverterMultiplier": 1.0, "iconKey": "ic_laptop" },
+  "toaster": { "displayName": "Toaster / Oven Toaster", "defaultWatts": 850, "minWatts": 600, "maxWatts": 1200, "supportsInverter": false, "inverterMultiplier": 1.0, "iconKey": "ic_utensils" },
+  "stove": { "displayName": "Induction Cooker", "defaultWatts": 1500, "minWatts": 1000, "maxWatts": 2000, "supportsInverter": false, "inverterMultiplier": 1.0, "iconKey": "ic_utensils" },
+  "espresso maker": { "displayName": "Coffee Maker", "defaultWatts": 900, "minWatts": 600, "maxWatts": 1400, "supportsInverter": false, "inverterMultiplier": 1.0, "iconKey": "ic_utensils" },
+  "coffeepot": { "displayName": "Electric Kettle", "defaultWatts": 1500, "minWatts": 1000, "maxWatts": 2000, "supportsInverter": false, "inverterMultiplier": 1.0, "iconKey": "ic_droplets" },
+  "lamp": { "displayName": "LED Light Bulb", "defaultWatts": 9, "minWatts": 5, "maxWatts": 24, "supportsInverter": false, "inverterMultiplier": 1.0, "iconKey": "ic_lightbulb" },
+  "modem": { "displayName": "Wi-Fi Router", "defaultWatts": 12, "minWatts": 6, "maxWatts": 24, "supportsInverter": false, "inverterMultiplier": 1.0, "iconKey": "ic_plug" },
+  "space heater": { "displayName": "Aircon (1.0HP Inverter)", "defaultWatts": 800, "minWatts": 650, "maxWatts": 1200, "supportsInverter": true, "inverterMultiplier": 0.65, "iconKey": "ic_wind" }
+}

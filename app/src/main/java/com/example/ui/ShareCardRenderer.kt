@@ -14,30 +14,52 @@ import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
 import com.example.R
 import com.example.data.BillSplitMode
+import com.example.data.DiscountType
+import com.example.data.MeterCheckMode
 import java.io.File
 import java.io.FileOutputStream
 
 object ShareCardRenderer {
 
     fun buildPlainTextSummary(state: KuryenTipidUiState): String {
+        val summary = state.billSummary
         val sb = StringBuilder()
         sb.appendLine("KURYENTIPID — BILL BREAKDOWN")
-        sb.appendLine("Utility: ${state.utilityName} (${Formatters.rate(state.ratePerKwh)})")
+        sb.appendLine("Utility: ${state.utilityName} (${Formatters.rate(summary.effectiveRatePerKwh)})")
+        if (summary.meralcoTierStepDelta > 0.0) {
+            sb.appendLine("Includes MERALCO tier step (+${Formatters.peso(summary.meralcoTierStepDelta)}/kWh)")
+        }
         sb.appendLine("--------------------------------")
-        sb.appendLine("Estimated Monthly Bill: ${Formatters.peso(state.billSummary.totalMonthlyCost)}")
-        sb.appendLine("Daily Cost: ${Formatters.peso(state.billSummary.totalDailyCost)}/day")
-        sb.appendLine("Monthly Usage: ${Formatters.kwh(state.billSummary.totalMonthlyKwh)}")
+        sb.appendLine("Estimated Monthly Bill: ${Formatters.pesoRounded(summary.roundedMonthlyCost)}")
+        sb.appendLine(
+            "Realistic Range (±12%): ~${Formatters.pesoRounded(summary.estimateLowCost)} – ${Formatters.pesoRounded(summary.estimateHighCost)}"
+        )
+        sb.appendLine("Daily Cost: ${Formatters.peso(summary.totalDailyCost)}/day")
+        sb.appendLine("Monthly Usage: ${Formatters.kwh(summary.totalMonthlyKwh)}")
+        if (summary.standbyMonthlyKwh > 0.0) {
+            sb.appendLine("Includes Standby Load: +${Formatters.kwh(summary.standbyMonthlyKwh)}")
+        }
+        if (summary.discountEligible && summary.discountAmount > 0.0) {
+            val label = when (state.discountType) {
+                DiscountType.SENIOR_CITIZEN -> "Senior Citizen Discount (5%)"
+                DiscountType.LIFELINE_4PS -> "ERC Lifeline Discount (${(summary.discountPercent * 100).toInt()}%)"
+                DiscountType.NONE -> "Discount"
+            }
+            sb.appendLine("$label: -${Formatters.peso(summary.discountAmount)}")
+        }
         sb.appendLine()
 
-        if (state.billSummary.breakdowns.isNotEmpty()) {
-            sb.appendLine("APPLIANCES")
-            state.billSummary.breakdowns
+        val activeBreakdowns = summary.breakdowns.filter { it.item.isEnabled }
+        if (activeBreakdowns.isNotEmpty()) {
+            sb.appendLine("ACTIVE APPLIANCES")
+            activeBreakdowns
                 .sortedByDescending { it.monthlyCost }
                 .forEach { entry ->
                     val qty = if (entry.item.quantity > 1) " x${entry.item.quantity}" else ""
+                    val avgHours = entry.item.resolvedUsagePattern().effectiveDailyAverage()
                     sb.appendLine(
                         "• ${entry.item.name}$qty (${Formatters.watts(entry.item.watts)}, " +
-                            "${Formatters.hours(entry.item.hoursPerDay)}/day): " +
+                            "${Formatters.hours(avgHours)}/day): " +
                             "${Formatters.pesoCompact(entry.monthlyCost)}/mo (${Formatters.percent(entry.shareFraction)})"
                     )
                 }
@@ -61,15 +83,28 @@ object ShareCardRenderer {
             }
         }
 
-        state.meterComparison?.let { meter ->
-            sb.appendLine()
-            sb.appendLine("METER CROSS-CHECK (${meter.billingDays} days)")
-            sb.appendLine(
-                "Actual: ${Formatters.kwh(meter.actualKwh)} (${Formatters.peso(meter.actualBill)})"
-            )
-            sb.appendLine(
-                "Variance vs. List: ${Formatters.signedKwh(meter.varianceKwh)} (${Formatters.signedPeso(meter.variancePesos)})"
-            )
+        if (state.meterReading.mode == MeterCheckMode.CUMULATIVE_DIAL) {
+            state.meterComparison?.let { meter ->
+                sb.appendLine()
+                sb.appendLine("METER CROSS-CHECK (${meter.billingDays} days)")
+                sb.appendLine(
+                    "Actual: ${Formatters.kwh(meter.actualKwh)} (${Formatters.peso(meter.actualBill)})"
+                )
+                sb.appendLine(
+                    "Variance vs. List: ${Formatters.signedKwh(meter.varianceKwh)} (${Formatters.signedPeso(meter.variancePesos)})"
+                )
+            }
+        } else {
+            state.monthlyComparison?.let { monthly ->
+                sb.appendLine()
+                sb.appendLine("MONTHLY kWh COMPARISON")
+                sb.appendLine(
+                    "Last Month: ${Formatters.kwh(monthly.lastMonthKwh)} • This Month: ${Formatters.kwh(monthly.thisMonthKwh)}"
+                )
+                sb.appendLine(
+                    "Change: ${Formatters.signedKwh(monthly.deltaKwh)} (${Formatters.signedPercent(monthly.percentChange)}, ${Formatters.signedPeso(monthly.deltaPesos)})"
+                )
+            }
         }
 
         return sb.toString().trim()
@@ -126,17 +161,23 @@ object ShareCardRenderer {
     }
 
     private fun renderReceiptBitmap(context: Context, state: KuryenTipidUiState): Bitmap {
+        val summary = state.billSummary
         val width = 1080
         val pad = 72f
         val contentWidth = width - pad * 2f
 
-        val topItems = state.billSummary.breakdowns
+        val topItems = summary.breakdowns
+            .filter { it.item.isEnabled }
             .sortedByDescending { it.monthlyCost }
             .take(8)
         val splitLines = if (state.splitMode == BillSplitMode.EVEN) 1 else state.splitSummary.memberBreakdowns.size
-        val meterExtra = if (state.meterComparison != null) 180 else 0
+        val hasAdjustments = summary.standbyMonthlyKwh > 0.0 || (summary.discountEligible && summary.discountAmount > 0.0)
+        val adjustmentExtra = if (hasAdjustments) 54 else 0
+        val hasMeter = (state.meterReading.mode == MeterCheckMode.CUMULATIVE_DIAL && state.meterComparison != null) ||
+            (state.meterReading.mode == MeterCheckMode.MONTHLY_COMPARISON && state.monthlyComparison != null)
+        val meterExtra = if (hasMeter) 190 else 0
 
-        val height = (640 + topItems.size * 92 + splitLines * 76 + meterExtra).coerceAtLeast(920)
+        val height = (690 + adjustmentExtra + topItems.size * 92 + splitLines * 76 + meterExtra).coerceAtLeast(960)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
@@ -219,7 +260,7 @@ object ShareCardRenderer {
 
         canvas.drawText("KuryenTipid", pad + 74f, y, titlePaint)
         canvas.drawText(
-            "${state.utilityName} • ${Formatters.rate(state.ratePerKwh)}",
+            "${state.utilityName} • ${Formatters.rate(summary.effectiveRatePerKwh)}",
             width - pad,
             y - 4f,
             rightSecondaryPaint
@@ -232,21 +273,40 @@ object ShareCardRenderer {
         y += 58f
         canvas.drawText("ESTIMATED MONTHLY BILL", pad, y, labelPaint)
         y += 108f
-        canvas.drawText(Formatters.peso(state.billSummary.totalMonthlyCost), pad, y, heroPaint)
+        canvas.drawText(Formatters.pesoRounded(summary.roundedMonthlyCost), pad, y, heroPaint)
 
-        y += 56f
+        y += 42f
         canvas.drawText(
-            "Daily: ${Formatters.peso(state.billSummary.totalDailyCost)}/day",
+            "~${Formatters.pesoRounded(summary.estimateLowCost)} – ${Formatters.pesoRounded(summary.estimateHighCost)} est. (±12%)",
+            pad,
+            y,
+            bodySecondaryPaint
+        )
+
+        y += 50f
+        canvas.drawText(
+            "Daily: ${Formatters.peso(summary.totalDailyCost)}/day",
             pad,
             y,
             bodyBoldPaint
         )
         canvas.drawText(
-            "Monthly Usage: ${Formatters.kwh(state.billSummary.totalMonthlyKwh)}",
+            "Monthly Usage: ${Formatters.kwh(summary.totalMonthlyKwh)}",
             width - pad,
             y,
             rightBoldPaint
         )
+
+        if (hasAdjustments) {
+            y += 38f
+            val notes = buildList {
+                if (summary.standbyMonthlyKwh > 0.0) add("Standby +${Formatters.kwh(summary.standbyMonthlyKwh)}")
+                if (summary.discountEligible && summary.discountAmount > 0.0) {
+                    add("Discount -${Formatters.peso(summary.discountAmount)}")
+                }
+            }.joinToString(" • ")
+            canvas.drawText(notes, pad, y, bodySecondaryPaint)
+        }
 
         y += 42f
         canvas.drawLine(pad, y, width - pad, y, linePaint)
@@ -271,7 +331,8 @@ object ShareCardRenderer {
             )
 
             y += 30f
-            val subText = "${Formatters.watts(entry.item.watts)} • ${Formatters.hours(entry.item.hoursPerDay)}/day • ${Formatters.percent(entry.shareFraction)}"
+            val avgHours = entry.item.resolvedUsagePattern().effectiveDailyAverage()
+            val subText = "${Formatters.watts(entry.item.watts)} • ${Formatters.hours(avgHours)}/day • ${Formatters.percent(entry.shareFraction)}"
             canvas.drawText(subText, pad, y, bodySecondaryPaint)
 
             val barY = y + 12f
@@ -322,26 +383,50 @@ object ShareCardRenderer {
             }
         }
 
-        state.meterComparison?.let { meter ->
-            y += 40f
-            canvas.drawLine(pad, y, width - pad, y, linePaint)
-            y += 52f
-            canvas.drawText("METER CROSS-CHECK (${meter.billingDays} DAYS)", pad, y, labelPaint)
-            y += 48f
-            canvas.drawText("Actual Meter Bill", pad, y, bodyBoldPaint)
-            canvas.drawText(
-                "${Formatters.peso(meter.actualBill)} (${Formatters.kwh(meter.actualKwh)})",
-                width - pad,
-                y,
-                rightBoldPaint
-            )
-            y += 32f
-            canvas.drawText(
-                "Variance vs. List: ${Formatters.signedKwh(meter.varianceKwh)} (${Formatters.signedPeso(meter.variancePesos)})",
-                pad,
-                y,
-                bodySecondaryPaint
-            )
+        if (state.meterReading.mode == MeterCheckMode.CUMULATIVE_DIAL) {
+            state.meterComparison?.let { meter ->
+                y += 40f
+                canvas.drawLine(pad, y, width - pad, y, linePaint)
+                y += 52f
+                canvas.drawText("METER CROSS-CHECK (${meter.billingDays} DAYS)", pad, y, labelPaint)
+                y += 48f
+                canvas.drawText("Actual Meter Bill", pad, y, bodyBoldPaint)
+                canvas.drawText(
+                    "${Formatters.peso(meter.actualBill)} (${Formatters.kwh(meter.actualKwh)})",
+                    width - pad,
+                    y,
+                    rightBoldPaint
+                )
+                y += 32f
+                canvas.drawText(
+                    "Variance vs. List: ${Formatters.signedKwh(meter.varianceKwh)} (${Formatters.signedPeso(meter.variancePesos)})",
+                    pad,
+                    y,
+                    bodySecondaryPaint
+                )
+            }
+        } else {
+            state.monthlyComparison?.let { monthly ->
+                y += 40f
+                canvas.drawLine(pad, y, width - pad, y, linePaint)
+                y += 52f
+                canvas.drawText("MONTHLY kWh COMPARISON", pad, y, labelPaint)
+                y += 48f
+                canvas.drawText("This Month vs. Last Month", pad, y, bodyBoldPaint)
+                canvas.drawText(
+                    "${Formatters.signedKwh(monthly.deltaKwh)} (${Formatters.signedPercent(monthly.percentChange)})",
+                    width - pad,
+                    y,
+                    rightBoldPaint
+                )
+                y += 32f
+                canvas.drawText(
+                    "Last: ${Formatters.kwh(monthly.lastMonthKwh)} • This: ${Formatters.kwh(monthly.thisMonthKwh)} • ${Formatters.signedPeso(monthly.deltaPesos)}",
+                    pad,
+                    y,
+                    bodySecondaryPaint
+                )
+            }
         }
 
         return bitmap

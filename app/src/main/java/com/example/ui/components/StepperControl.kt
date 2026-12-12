@@ -18,6 +18,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -33,10 +35,13 @@ fun StepperControl(
     modifier: Modifier = Modifier,
     decrementEnabled: Boolean = true,
     incrementEnabled: Boolean = true,
+    onValueClick: (() -> Unit)? = null,
+    valueTestTag: String = "stepper_value",
     decrementTestTag: String = "stepper_decrement",
     incrementTestTag: String = "stepper_increment"
 ) {
     val extendedColors = LocalKuryenTipidColors.current
+    val haptics = LocalHapticFeedback.current
 
     Row(
         modifier = modifier,
@@ -44,7 +49,10 @@ fun StepperControl(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Surface(
-            onClick = onDecrement,
+            onClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onDecrement()
+            },
             enabled = decrementEnabled,
             shape = MaterialTheme.shapes.small,
             color = if (decrementEnabled) {
@@ -74,18 +82,48 @@ fun StepperControl(
             }
         }
 
-        Text(
-            text = valueText,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .widthIn(min = 52.dp)
-                .padding(horizontal = 4.dp)
-        )
+        if (onValueClick != null) {
+            Surface(
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onValueClick()
+                },
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, extendedColors.border),
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 64.dp, minHeight = 48.dp)
+                    .testTag(valueTestTag)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = 10.dp)
+                ) {
+                    Text(
+                        text = valueText,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        } else {
+            Text(
+                text = valueText,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .widthIn(min = 52.dp)
+                    .padding(horizontal = 4.dp)
+            )
+        }
 
         Surface(
-            onClick = onIncrement,
+            onClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onIncrement()
+            },
             enabled = incrementEnabled,
             shape = MaterialTheme.shapes.small,
             color = if (incrementEnabled) {

@@ -23,6 +23,8 @@ class PreferencesRepository(context: Context) {
     private val dataStore = context.applicationContext.kuryenTipidDataStore
 
     private val moshi: Moshi = Moshi.Builder()
+        .add(PowerProfileJsonAdapter())
+        .add(UsagePatternJsonAdapter())
         .addLast(KotlinJsonAdapterFactory())
         .build()
 
