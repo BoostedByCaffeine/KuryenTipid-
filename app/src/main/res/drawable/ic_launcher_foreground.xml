@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Upper-left solid circle (cx=38, cy=38, r=7) -->
+    <path
+        android:fillColor="#FAFAFA"
+        android:pathData="M38,31 A7,7 0 1,0 38,45 A7,7 0 1,0 38,31 Z" />
+    <!-- Lower-right solid circle (cx=70, cy=70, r=7) -->
+    <path
+        android:fillColor="#FAFAFA"
+        android:pathData="M70,63 A7,7 0 1,0 70,77 A7,7 0 1,0 70,63 Z" />
+    <!-- Sharp diagonal lightning bolt replacing the percentage slash -->
+    <path
+        android:fillColor="#FAFAFA"
+        android:pathData="M65,29 L43,55 L53,55 L43,79 L65,53 L55,53 Z" />
+</vector>

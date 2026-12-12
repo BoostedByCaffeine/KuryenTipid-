@@ -1,0 +1,97 @@
+<resources>
+    <string name="app_name">KuryenTipid</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_rates_split">Rates &amp; Split</string>
+    <string name="nav_meter_check">Meter Check</string>
+
+    <!-- Top Bar & Theme -->
+    <string name="cd_share_summary">Share bill breakdown</string>
+    <string name="cd_toggle_theme">Switch color theme</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">OLED Dark</string>
+    <string name="theme_system">System</string>
+
+    <!-- Home Screen -->
+    <string name="estimated_monthly_bill">ESTIMATED MONTHLY BILL</string>
+    <string name="daily_cost_label">Daily Cost</string>
+    <string name="monthly_energy_label">Monthly Usage</string>
+    <string name="appliances_section_title">Appliances</string>
+    <string name="add_appliance_cta">Add Appliance</string>
+    <string name="empty_appliances_title">No appliances listed yet</string>
+    <string name="empty_appliances_subtitle">Add your household devices or load the starter Philippine household to see instant peso estimates.</string>
+    <string name="restore_starter_household">Load Starter Household</string>
+    <string name="cd_decrease_hours">Decrease daily hours by 0.5</string>
+    <string name="cd_increase_hours">Increase daily hours by 0.5</string>
+    <string name="cd_edit_rate">Edit utility rate</string>
+    <string name="badge_shared">Shared</string>
+    <string name="badge_inverter">Inverter</string>
+    <string name="tier_high_draw">High draw</string>
+    <string name="tier_low_draw">Low draw</string>
+
+    <!-- Add / Edit Appliance Sheet -->
+    <string name="sheet_add_appliance">Add Appliance</string>
+    <string name="sheet_edit_appliance">Edit Appliance</string>
+    <string name="quick_pick_presets">Quick-Pick Presets</string>
+    <string name="field_appliance_name">Appliance Name</string>
+    <string name="field_wattage">Wattage (W)</string>
+    <string name="wattage_helper_caption">Check the sticker on the back or charger for \'W\' (Watts).</string>
+    <string name="field_quantity">Quantity</string>
+    <string name="field_hours_per_day">Hours per Day</string>
+    <string name="field_days_per_week">Days per Week</string>
+    <string name="field_icon">Icon</string>
+    <string name="field_inverter_toggle">Inverter Compressor</string>
+    <string name="field_inverter_subtitle">Applies realistic compressor duty-cycle factor instead of constant 100% draw.</string>
+    <string name="field_duty_cycle">Duty Cycle</string>
+    <string name="field_bill_assignment">Bill Assignment</string>
+    <string name="action_save">Save Appliance</string>
+    <string name="action_delete">Remove Appliance</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="error_name_required">Enter an appliance name.</string>
+    <string name="error_wattage_invalid">Enter a valid wattage greater than 0.</string>
+    <string name="error_hours_invalid">Enter hours between 0 and 24.</string>
+
+    <!-- Rates & Bill Split Screen -->
+    <string name="rates_section_title">Utility Rate</string>
+    <string name="rates_estimate_notice">Preset figures are editable estimates—monthly generation charges change every billing cycle.</string>
+    <string name="field_rate_per_kwh">Rate per kWh (₱)</string>
+    <string name="error_rate_invalid">Enter a valid rate greater than 0.</string>
+    <string name="split_section_title">Household Bill Splitter</string>
+    <string name="split_mode_even">Even Split</string>
+    <string name="split_mode_shared_personal">Shared + Personal</string>
+    <string name="split_people_count">Roommates / Members</string>
+    <string name="split_per_person_monthly">Per Person (Monthly)</string>
+    <string name="split_per_person_daily">Per Person (Daily)</string>
+    <string name="split_shared_pool">Shared Appliances Pool</string>
+    <string name="split_personal_loads">Personal Appliances</string>
+    <string name="split_add_member">Add Member</string>
+    <string name="split_member_name_hint">Member name</string>
+    <string name="split_assign_hint">Tap an appliance on Home to assign it to a member, or switch assignment below.</string>
+    <string name="split_appliance_assignments">Appliance Assignments</string>
+
+    <!-- Meter Reading Cross-Check Screen -->
+    <string name="meter_section_title">Meter Reading Cross-Check</string>
+    <string name="meter_subtitle">Compare two consecutive electric meter readings against your appliance list estimate.</string>
+    <string name="field_previous_reading">Previous Reading (kWh)</string>
+    <string name="field_current_reading">Current Reading (kWh)</string>
+    <string name="field_billing_days">Billing Period (Days)</string>
+    <string name="error_meter_order">Current reading must be equal to or greater than previous reading.</string>
+    <string name="error_days_invalid">Billing period must be at least 1 day.</string>
+    <string name="meter_actual_usage">Actual Meter Usage</string>
+    <string name="meter_actual_bill">Actual Meter Bill</string>
+    <string name="meter_daily_average">Daily Average</string>
+    <string name="meter_variance_title">Variance vs. Appliance List</string>
+    <string name="meter_projected_label">Appliance Estimate</string>
+    <string name="meter_actual_label">Meter Actual</string>
+    <string name="meter_variance_over">Actual meter is higher than your appliance estimate. Check standby loads, AC runtime, or water heaters.</string>
+    <string name="meter_variance_under">Actual meter is lower than your appliance estimate. Your inverter or daily usage may be more efficient than entered.</string>
+    <string name="meter_variance_matched">Your appliance list closely matches your actual electric meter reading.</string>
+
+    <!-- Share Breakdown Sheet -->
+    <string name="share_sheet_title">Share Bill Breakdown</string>
+    <string name="share_as_image">Share Card Image</string>
+    <string name="share_as_text">Share Plain Text</string>
+    <string name="share_chooser_title">Share KuryenTipid Breakdown</string>
+    <string name="share_error_message">Unable to generate shareable card right now.</string>
+</resources>

@@ -1,0 +1,195 @@
+# KuryenTipid — Master Implementation Plan
+
+**Package Name:** `com.kuryentipid.app`  
+**Platform:** Native Android (Kotlin + Jetpack Compose + Material 3)  
+**Build & Delivery:** Cloud CI/CD via GitHub Actions (Signed/Debug APK artifacts — zero local Android Studio overhead)  
+**Target Audience:** Philippine households, students, dormers, and seniors  
+
+---
+
+## 1. Product Vision & Problem Statement
+
+Philippine households regularly experience bill shock due to fluctuating monthly generation charges across electric cooperatives and utilities (e.g., CASURECO, MERALCO, VECO) and unclear appliance power draw. **KuryenTipid** is a fast, offline-first native Android utility that translates everyday appliance usage into clear daily and monthly peso (`₱`) estimates, helping users of all ages understand and manage their electricity costs.
+
+### Core Principles
+- **Offline-First & Instant:** Zero login, zero backend, zero loading spinners. All data lives locally on the device.
+- **All-Ages Ergonomics:** High contrast, system font-scaling (`sp`), `48dp` minimum touch targets, and explicit `-` / `+` hour steppers instead of finicky drag sliders.
+- **Anti-Slop Visual Craft:** Strict monochrome editorial aesthetic, tabular numerals (`tnum`), and crisp vector iconography—zero emojis, zero decorative gradients.
+
+---
+
+## 2. Brand Identity & Design System
+
+### 2.1 App Icon (Lightning-Percentage Mark)
+A geometric `%` mark where a diagonal lightning bolt replaces the slash between two solid circles. Built on Android's `108x108` adaptive icon grid (keeping all geometry inside the `66x66` safe zone) so it supports circle, squircle, and Android 13+ monochrome Material You theming.
+
+- **Foreground (`ic_launcher_foreground.xml`):** Two white circles (`cx="38" cy="38" r="7"` and `cx="70" cy="70" r="7"`) separated by a sharp diagonal bolt path.
+- **Background (`ic_launcher_background.xml`):** Solid `#0A0A0A`.
+
+### 2.2 Color Tokens
+| Token | Light Mode (Default) | OLED Dark Mode | Usage |
+| :--- | :--- | :--- | :--- |
+| `Background` | `#FAFAFA` | `#0A0A0A` | Main screen canvas |
+| `Surface` | `#FFFFFF` | `#141414` | Cards, sheets, rows |
+| `Border` | `#E5E5E5` | `#262626` | `1dp` structural dividers |
+| `TextPrimary` | `#0A0A0A` | `#FAFAFA` | Hero figures, headings, labels |
+| `TextSecondary` | `#525252` | `#A3A3A3` | Wattage, kWh subtitles |
+| `AccentLow` | `#15803D` | `#4ADE80` | Semantic: low draw / savings |
+| `AccentHigh` | `#B45309` | `#FBBF24` | Semantic: high-wattage alert |
+
+### 2.3 Typography
+- **Font Family:** Plus Jakarta Sans or Inter (bundled in `res/font/`).
+- **Numeric Feature:** `fontFeatureSettings = "tnum"` on all peso (`₱`) and kWh readouts so numbers never jitter when tapping `-` / `+`.
+- **Scale:**
+  - Hero Monthly Bill: `40sp` Bold
+  - Section Headers: `18sp` SemiBold
+  - Primary Body / Appliance Name: `16sp` Medium
+  - Captions / Metadata: `14sp` Regular (strict minimum for senior readability)
+
+### 2.4 Vector Iconography (Zero Emojis)
+All icons are native Android Vector Drawables (`res/drawable/ic_*.xml`) with a consistent `24dp` viewport, `1.75dp` stroke width, and rounded line caps/joins:
+- `ic_fan` (Electric Fan)
+- `ic_wind` (Air Conditioner)
+- `ic_snowflake` (Refrigerator)
+- `ic_utensils` (Rice Cooker / Induction)
+- `ic_tv` (Television)
+- `ic_laptop` (PC / Laptop)
+- `ic_lightbulb` (LED Bulbs)
+- `ic_shirt` (Flat Iron)
+- `ic_droplets` (Washing Machine / Water Dispenser)
+- `ic_plug` (Custom Appliance)
+
+---
+
+## 3. Functional Architecture (3-Screen Flow)
+
+### Screen 1: Home (Bill Summary & Appliances)
+1. **Top Hero Card:**
+   - **Estimated Monthly Bill:** Large `₱X,XXX.XX` readout.
+   - **Sub-metrics:** Daily Cost (`₱XX.XX/day`) and Monthly Consumption (`XXX.X kWh`).
+   - **Rate Pill (Tappable):** Displays active utility & rate (e.g., `CASURECO I • ₱12.40/kWh`) and jumps straight to the Rate editor.
+2. **Appliance List:**
+   - Each card displays: Vector icon, appliance name, wattage (`65W`), quantity badge (e.g., `×2`), calculated monthly peso cost (`₱195/mo`), and a monochrome proportion bar showing its % share of the total bill.
+   - **Controls:** Large `48dp` `-` and `+` buttons to adjust daily hours in `0.5h` or `1.0h` increments, plus tap-card to edit wattage/quantity/days-per-week.
+3. **Primary Action:** Full-width `56dp` bottom button or FAB labeled **+ Add Appliance**.
+
+### Screen 2: Add / Edit Appliance (Modal Bottom Sheet)
+1. **Quick-Pick Philippine Presets:** Horizontal or 2-column grid of common household appliances with realistic default wattages.
+2. **Custom Input Form:**
+   - Name, Wattage (`W`), Quantity, Hours per Day (`0.5–24`), Days per Week (`1–7`).
+   - Helper caption under Wattage: *"Check the sticker on the back or charger for 'W' (Watts)."*
+   - Inverter Toggle (optional): Applies a realistic compressor duty-cycle factor (e.g., `0.65`) for inverter ACs and refrigerators.
+
+### Screen 3: Rates & Bill Split
+1. **Electric Co-op / Utility Rate Selector:**
+   - Editable `₱/kWh` numeric input.
+   - Quick-fill presets: `CASURECO I/II/III/IV`, `MERALCO`, `VECO`, `Davao Light`, `Custom` (clearly labeled as editable estimates since generation charges change monthly).
+2. **Household / Dorm Bill Splitter:**
+   - **Even Split:** Divide total monthly bill by `N` roommates/family members.
+   - **Shared + Personal Split (Phase 2):** Mark appliances as "Shared" (e.g., Ref, Wi-Fi Router) vs. "Personal" (e.g., Room AC, Gaming PC) to compute fair per-person shares.
+
+---
+
+## 4. Calculation Engine & Data Models
+
+### 4.1 Core Formulas
+For each appliance $i$:
+$$\text{Daily kWh}_i = \frac{\text{Watts}_i \times \text{HoursPerDay}_i \times \text{Quantity}_i \times \text{DutyCycle}_i}{1000}$$
+
+$$\text{Monthly kWh}_i = \text{Daily kWh}_i \times \left(\frac{\text{DaysPerWeek}_i}{7} \times 30\right)$$
+
+$$\text{Monthly Cost}_i = \text{Monthly kWh}_i \times \text{RatePerKwh}$$
+
+Total Monthly Bill = $\sum \text{Monthly Cost}_i$.
+
+### 4.2 Default Philippine Appliance Dataset
+| Appliance | Default Wattage | Default Hours/Day | Duty Cycle | Icon |
+| :--- | :--- | :--- | :--- | :--- |
+| Stand / Desk Fan | `65W` | `8.0h` | `1.0` | `ic_fan` |
+| Aircon (1.0HP Inverter) | `800W` | `8.0h` | `0.65` | `ic_wind` |
+| Aircon (1.0HP Non-Inverter) | `1000W` | `8.0h` | `0.85` | `ic_wind` |
+| Refrigerator (Inverter) | `120W` | `24.0h` | `0.50` | `ic_snowflake` |
+| Rice Cooker | `700W` | `1.0h` | `1.0` | `ic_utensils` |
+| LED Light Bulb | `9W` | `6.0h` | `1.0` | `ic_lightbulb` |
+| Laptop + Charger | `65W` | `6.0h` | `1.0` | `ic_laptop` |
+| Desktop PC + Monitor | `250W` | `5.0h` | `1.0` | `ic_laptop` |
+| Smart TV (43") | `85W` | `4.0h` | `1.0` | `ic_tv` |
+| Flat Iron (Plantsa) | `1000W` | `0.5h` | `1.0` | `ic_shirt` |
+| Wi-Fi Router | `12W` | `24.0h` | `1.0` | `ic_plug` |
+
+### 4.3 Local Persistence
+- **Jetpack DataStore (Preferences + JSON serialization via `kotlinx.serialization`)**: Lightweight, zero-SQLite boilerplate, ideal for storing the user's appliance list, active kWh rate, utility name, and dark mode preference.
+
+---
+
+## 5. Project Structure
+
+```text
+KuryenTipid/
+├── .github/
+│   └── workflows/
+│       └── android-build.yml          # Automated APK build & artifact upload
+├── app/
+│   ├── build.gradle.kts               # Kotlin, Compose, Material 3, Serialization
+│   └── src/main/
+│       ├── AndroidManifest.xml
+│       ├── java/com/kuryentipid/app/
+│       │   ├── MainActivity.kt
+│       │   ├── data/
+│       │   │   ├── AppliancePresets.kt
+│       │   │   ├── BillCalculator.kt
+│       │   │   ├── Models.kt
+│       │   │   └── PreferencesRepository.kt
+│       │   ├── ui/
+│       │   │   ├── theme/
+│       │   │   │   ├── Color.kt
+│       │   │   │   ├── Theme.kt
+│       │   │   │   └── Type.kt
+│       │   │   ├── components/
+│       │   │   │   ├── ApplianceCard.kt
+│       │   │   │   ├── HeroBillCard.kt
+│       │   │   │   └── StepperControl.kt
+│       │   │   ├── screens/
+│       │   │   │   ├── HomeScreen.kt
+│       │   │   │   ├── AddApplianceSheet.kt
+│       │   │   │   └── RatesAndSplitScreen.kt
+│       │   │   └── KuryenTipidViewModel.kt
+│       └── res/
+│           ├── drawable/              # Adaptive icon + monochrome vector set
+│           ├── mipmap-anydpi-v26/     # ic_launcher.xml with <monochrome>
+│           └── values/                # strings.xml, themes.xml
+├── gradle/wrapper/
+├── build.gradle.kts
+└── settings.gradle.kts
+```
+
+---
+
+## 6. Cloud CI/CD Pipeline (GitHub Actions)
+
+Because local Android Studio + Emulator builds are heavy on 8GB RAM laptops, all compilation runs in GitHub Actions:
+
+1. Trigger on push to `main` or manual `workflow_dispatch`.
+2. Runner: `ubuntu-latest` with `actions/setup-java@v4` (Temurin JDK 17).
+3. Cache Gradle dependencies (`gradle/actions/setup-gradle@v3`).
+4. Run `./gradlew testDebugUnitTest` (verifies `BillCalculator` math).
+5. Run `./gradlew assembleDebug` (or `assembleRelease` with keystore secrets).
+6. Upload `app/build/outputs/apk/debug/app-debug.apk` via `actions/upload-artifact@v4` for direct download and sideloading onto a physical Android device.
+
+---
+
+## 7. Afternoon Execution Roadmap (4 Hours)
+
+| Phase | Time | Deliverables |
+| :--- | :--- | :--- |
+| **1. Repo & CI Bootstrap** | `0:00 – 0:45` | Initialize Gradle/Kotlin/Compose project structure, add `android-build.yml`, push initial commit, verify green APK build on GitHub Actions. |
+| **2. Core Engine & Theme** | `0:45 – 1:45` | Implement `Models.kt`, `BillCalculator.kt`, `AppliancePresets.kt`, `PreferencesRepository.kt`, and monochrome Material 3 theme tokens + vector drawables. |
+| **3. UI Implementation** | `1:45 – 3:15` | Build `HomeScreen`, `HeroBillCard`, `ApplianceCard` with `-`/`+` steppers, `AddApplianceSheet`, and `RatesAndSplitScreen`. |
+| **4. Device QA & Polish** | `3:15 – 4:00` | Download APK from GitHub Actions, sideload on Android phone, test large system font scaling (senior accessibility check), verify OLED dark mode, and capture screenshots for the README. |
+
+---
+
+## 8. Post-MVP Enhancements (v1.1+)
+- **Jetpack Glance Home-Screen Widget:** Monochrome launcher widget showing current estimated monthly bill and daily kWh burn.
+- **Meter Reading Mode:** Let users input two consecutive electric meter readings (previous vs. current kWh) to cross-check actual vs. estimated usage.
+- **PDF / Image Bill Breakdown Share:** Export a clean monochrome summary card to send to roommates or family group chats.
