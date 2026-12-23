@@ -48,15 +48,17 @@ fun HeroBillCard(
 ) {
     val extendedColors = LocalKuryenTipidColors.current
     val haptics = LocalHapticFeedback.current
-    val pillShape = RoundedCornerShape(14.dp)
+    val pillShape = RoundedCornerShape(16.dp)
 
     ChunkyElevatedCard(
+        shape = MaterialTheme.shapes.extraLarge,
+        elevated = true,
         modifier = modifier.testTag("hero_bill_card")
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp)
+                .padding(22.dp)
         ) {
             Text(
                 text = stringResource(R.string.estimated_monthly_bill),

@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -64,6 +65,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -72,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
 import com.example.ai.AiChatMessage
+import com.example.ai.AiGuardrail
 import com.example.ai.AiRepository
 import com.example.ai.AiResult
 import com.example.ai.GeminiHydrogenClient
@@ -176,6 +179,14 @@ fun HelpAndAiSheet(
         if (cleaned.isEmpty() || isSending) return
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
 
+        // Instant zero-token domain guardrail: strictly refuse coding & off-topic prompts
+        AiGuardrail.checkPrompt(cleaned)?.let { refusal ->
+            promptInput = ""
+            messages.add(AiChatMessage(isUser = true, text = cleaned))
+            messages.add(AiChatMessage(isUser = false, text = refusal))
+            return
+        }
+
         val onlineNow = isDeviceOnline(context)
         isOffline = !onlineNow
         if (!onlineNow) {
@@ -264,11 +275,39 @@ fun HelpAndAiSheet(
                 .padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = stringResource(R.string.help_ai_title),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .testTag("ai_header_orb_avatar")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_ai_orb),
+                            contentDescription = stringResource(R.string.ai_avatar_cd),
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+                Column {
+                    Text(
+                        text = stringResource(R.string.help_ai_title),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = "Electricity & Philippine Bill Specialist",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
 
             ChunkySegmentedControl(
                 options = listOf(
@@ -547,18 +586,39 @@ fun HelpAndAiSheet(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(messages, key = { it.id }) { msg ->
-                        Column(
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = if (msg.isUser) Alignment.End else Alignment.Start
+                            horizontalArrangement = if (msg.isUser) Arrangement.End else Arrangement.Start,
+                            verticalAlignment = Alignment.Top
                         ) {
+                            if (!msg.isUser) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .padding(top = 2.dp, end = 8.dp)
+                                        .size(30.dp)
+                                        .testTag("ai_message_orb_avatar")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_ai_orb),
+                                            contentDescription = stringResource(R.string.ai_avatar_cd),
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
+                                }
+                            }
                             Surface(
-                                shape = RoundedCornerShape(18.dp),
+                                shape = RoundedCornerShape(20.dp),
                                 color = if (msg.isUser) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
                                     MaterialTheme.colorScheme.surface
                                 },
-                                modifier = Modifier.fillMaxWidth(0.88f)
+                                border = if (msg.isUser) null else BorderStroke(1.dp, extendedColors.border),
+                                modifier = Modifier.fillMaxWidth(if (msg.isUser) 0.84f else 0.88f)
                             ) {
                                 Column(
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -609,16 +669,36 @@ fun HelpAndAiSheet(
 
                     if (isSending) {
                         item(key = "typing") {
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surface
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = "Thinking…",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_ai_orb),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, extendedColors.border)
+                                ) {
+                                    Text(
+                                        text = "Thinking…",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                    )
+                                }
                             }
                         }
                     }

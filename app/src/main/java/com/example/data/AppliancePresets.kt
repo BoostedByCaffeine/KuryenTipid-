@@ -26,7 +26,7 @@ object AppliancePresets {
     val defaultUtility: UtilityPreset =
         utilityPresets.first { it.id == DEFAULT_UTILITY_ID }
 
-    // Calibrated against DOE PELP labels and Meralco Power Lab residential tests
+    // Calibrated against DOE PELP labels and Meralco Power Lab residential tests — complete 24+ PH appliance catalog
     val applianceCatalog: List<AppliancePreset> = listOf(
         AppliancePreset(
             name = "Stand / Desk Fan",
@@ -87,16 +87,200 @@ object AppliancePresets {
             )
         ),
         AppliancePreset(
-            name = "Washing Machine",
-            defaultWatts = 500.0,
+            name = "Induction Cooker",
+            defaultWatts = 1800.0,
+            defaultHoursPerDay = 1.0,
+            defaultDutyCycle = 0.70,
+            isInverter = false,
+            icon = ApplianceIcon.UTENSILS,
+            powerProfile = PowerProfile.ThermostatCycling(onRatio = 0.70),
+            prefersMinutesInput = true
+        ),
+        AppliancePreset(
+            name = "Gas Range with Electric Oven",
+            defaultWatts = 1800.0,
+            defaultHoursPerDay = 0.5,
+            defaultDutyCycle = 0.65,
+            isInverter = false,
+            icon = ApplianceIcon.UTENSILS,
+            powerProfile = PowerProfile.ThermostatCycling(onRatio = 0.65),
+            prefersMinutesInput = true
+        ),
+        AppliancePreset(
+            name = "Range Hood",
+            defaultWatts = 150.0,
             defaultHoursPerDay = 1.0,
             defaultDutyCycle = 1.0,
             isInverter = false,
+            icon = ApplianceIcon.FAN,
+            powerProfile = PowerProfile.Steady(loadFactor = 1.0),
+            prefersMinutesInput = true
+        ),
+        AppliancePreset(
+            name = "Microwave Oven",
+            defaultWatts = 1100.0,
+            defaultHoursPerDay = 0.25,
+            defaultDutyCycle = 1.0,
+            isInverter = false,
+            icon = ApplianceIcon.UTENSILS,
+            powerProfile = PowerProfile.Steady(loadFactor = 1.0),
+            prefersMinutesInput = true
+        ),
+        AppliancePreset(
+            name = "Air Fryer",
+            defaultWatts = 1400.0,
+            defaultHoursPerDay = 0.5,
+            defaultDutyCycle = 0.65,
+            isInverter = false,
+            icon = ApplianceIcon.UTENSILS,
+            powerProfile = PowerProfile.ThermostatCycling(onRatio = 0.65),
+            prefersMinutesInput = true
+        ),
+        AppliancePreset(
+            name = "Electric Kettle",
+            defaultWatts = 1500.0,
+            defaultHoursPerDay = 0.25,
+            defaultDutyCycle = 1.0,
+            isInverter = false,
+            icon = ApplianceIcon.DROPLETS,
+            powerProfile = PowerProfile.Steady(loadFactor = 1.0),
+            prefersMinutesInput = true
+        ),
+        AppliancePreset(
+            name = "Hot & Cold Water Dispenser",
+            defaultWatts = 550.0,
+            defaultHoursPerDay = 24.0,
+            defaultDutyCycle = 0.25,
+            isInverter = false,
+            icon = ApplianceIcon.DROPLETS,
+            powerProfile = PowerProfile.ThermostatCycling(onRatio = 0.25)
+        ),
+        AppliancePreset(
+            name = "Blender",
+            defaultWatts = 450.0,
+            defaultHoursPerDay = 0.15,
+            defaultDutyCycle = 1.0,
+            isInverter = false,
+            icon = ApplianceIcon.UTENSILS,
+            powerProfile = PowerProfile.Steady(loadFactor = 1.0),
+            prefersMinutesInput = true
+        ),
+        AppliancePreset(
+            name = "Toaster / Oven Toaster",
+            defaultWatts = 850.0,
+            defaultHoursPerDay = 0.25,
+            defaultDutyCycle = 0.85,
+            isInverter = false,
+            icon = ApplianceIcon.UTENSILS,
+            powerProfile = PowerProfile.Steady(loadFactor = 0.85),
+            prefersMinutesInput = true
+        ),
+        AppliancePreset(
+            name = "Coffee Maker",
+            defaultWatts = 900.0,
+            defaultHoursPerDay = 0.25,
+            defaultDutyCycle = 0.85,
+            isInverter = false,
+            icon = ApplianceIcon.UTENSILS,
+            powerProfile = PowerProfile.Steady(loadFactor = 0.85),
+            prefersMinutesInput = true
+        ),
+        AppliancePreset(
+            name = "Smart TV (43\")",
+            defaultWatts = 85.0,
+            defaultHoursPerDay = 4.0,
+            defaultDutyCycle = 0.85,
+            isInverter = false,
+            icon = ApplianceIcon.TV,
+            powerProfile = PowerProfile.Steady(loadFactor = 0.85)
+        ),
+        AppliancePreset(
+            name = "Videoke System",
+            defaultWatts = 250.0,
+            defaultHoursPerDay = 2.0,
+            defaultDutyCycle = 0.70,
+            isInverter = false,
+            icon = ApplianceIcon.TV,
+            powerProfile = PowerProfile.Steady(loadFactor = 0.70)
+        ),
+        AppliancePreset(
+            name = "Wi-Fi Router",
+            defaultWatts = 12.0,
+            defaultHoursPerDay = 24.0,
+            defaultDutyCycle = 1.0,
+            isInverter = false,
+            icon = ApplianceIcon.PLUG,
+            powerProfile = PowerProfile.Steady(loadFactor = 1.0)
+        ),
+        AppliancePreset(
+            name = "Automatic Washing Machine",
+            defaultWatts = 500.0,
+            defaultHoursPerDay = 1.0,
+            defaultDutyCycle = 1.0,
+            isInverter = true,
             icon = ApplianceIcon.DROPLETS,
             powerProfile = PowerProfile.DirectEnergyPerCycle(
                 kwhPerCycle = 0.45,
                 cyclesPerWeek = 3.0
             )
+        ),
+        AppliancePreset(
+            name = "Clothes Dryer",
+            defaultWatts = 2200.0,
+            defaultHoursPerDay = 1.0,
+            defaultDutyCycle = 0.75,
+            isInverter = false,
+            icon = ApplianceIcon.SHIRT,
+            powerProfile = PowerProfile.ThermostatCycling(onRatio = 0.75)
+        ),
+        AppliancePreset(
+            name = "Flat Iron (Plantsa)",
+            defaultWatts = 1000.0,
+            defaultHoursPerDay = 0.5,
+            defaultDutyCycle = 0.65,
+            isInverter = false,
+            icon = ApplianceIcon.SHIRT,
+            powerProfile = PowerProfile.ThermostatCycling(onRatio = 0.65),
+            prefersMinutesInput = true
+        ),
+        AppliancePreset(
+            name = "Vacuum Cleaner",
+            defaultWatts = 1200.0,
+            defaultHoursPerDay = 0.5,
+            defaultDutyCycle = 1.0,
+            isInverter = false,
+            icon = ApplianceIcon.PLUG,
+            powerProfile = PowerProfile.Steady(loadFactor = 1.0),
+            prefersMinutesInput = true
+        ),
+        AppliancePreset(
+            name = "Air Purifier",
+            defaultWatts = 45.0,
+            defaultHoursPerDay = 12.0,
+            defaultDutyCycle = 0.75,
+            isInverter = true,
+            icon = ApplianceIcon.WIND,
+            powerProfile = PowerProfile.Steady(loadFactor = 0.75)
+        ),
+        AppliancePreset(
+            name = "Instant Shower Water Heater",
+            defaultWatts = 3500.0,
+            defaultHoursPerDay = 0.25,
+            defaultDutyCycle = 1.0,
+            isInverter = false,
+            icon = ApplianceIcon.DROPLETS,
+            powerProfile = PowerProfile.Steady(loadFactor = 1.0),
+            prefersMinutesInput = true
+        ),
+        AppliancePreset(
+            name = "Hair Dryer",
+            defaultWatts = 1600.0,
+            defaultHoursPerDay = 0.25,
+            defaultDutyCycle = 1.0,
+            isInverter = false,
+            icon = ApplianceIcon.WIND,
+            powerProfile = PowerProfile.Steady(loadFactor = 1.0),
+            prefersMinutesInput = true
         ),
         AppliancePreset(
             name = "LED Light Bulb",
@@ -124,64 +308,6 @@ object AppliancePresets {
             isInverter = false,
             icon = ApplianceIcon.LAPTOP,
             powerProfile = PowerProfile.Steady(loadFactor = 0.75)
-        ),
-        AppliancePreset(
-            name = "Smart TV (43\")",
-            defaultWatts = 85.0,
-            defaultHoursPerDay = 4.0,
-            defaultDutyCycle = 0.85,
-            isInverter = false,
-            icon = ApplianceIcon.TV,
-            powerProfile = PowerProfile.Steady(loadFactor = 0.85)
-        ),
-        AppliancePreset(
-            name = "Flat Iron (Plantsa)",
-            defaultWatts = 1000.0,
-            defaultHoursPerDay = 0.5,
-            defaultDutyCycle = 0.65,
-            isInverter = false,
-            icon = ApplianceIcon.SHIRT,
-            powerProfile = PowerProfile.ThermostatCycling(onRatio = 0.65),
-            prefersMinutesInput = true
-        ),
-        AppliancePreset(
-            name = "Electric Kettle",
-            defaultWatts = 1500.0,
-            defaultHoursPerDay = 0.25,
-            defaultDutyCycle = 1.0,
-            isInverter = false,
-            icon = ApplianceIcon.DROPLETS,
-            powerProfile = PowerProfile.Steady(loadFactor = 1.0),
-            prefersMinutesInput = true
-        ),
-        AppliancePreset(
-            name = "Microwave Oven",
-            defaultWatts = 1100.0,
-            defaultHoursPerDay = 0.25,
-            defaultDutyCycle = 1.0,
-            isInverter = false,
-            icon = ApplianceIcon.UTENSILS,
-            powerProfile = PowerProfile.Steady(loadFactor = 1.0),
-            prefersMinutesInput = true
-        ),
-        AppliancePreset(
-            name = "Shower Water Heater",
-            defaultWatts = 3500.0,
-            defaultHoursPerDay = 0.25,
-            defaultDutyCycle = 1.0,
-            isInverter = false,
-            icon = ApplianceIcon.DROPLETS,
-            powerProfile = PowerProfile.Steady(loadFactor = 1.0),
-            prefersMinutesInput = true
-        ),
-        AppliancePreset(
-            name = "Wi-Fi Router",
-            defaultWatts = 12.0,
-            defaultHoursPerDay = 24.0,
-            defaultDutyCycle = 1.0,
-            isInverter = false,
-            icon = ApplianceIcon.PLUG,
-            powerProfile = PowerProfile.Steady(loadFactor = 1.0)
         )
     )
 

@@ -7,21 +7,23 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.outlined.BrightnessAuto
@@ -35,9 +37,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
@@ -62,6 +61,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -76,6 +76,10 @@ import com.example.data.ThemeMode
 import com.example.scanner.WattageScannerScreen
 import com.example.ui.AppDestination
 import com.example.ui.KuryenTipidViewModel
+import com.example.ui.components.FloatingNavIcon
+import com.example.ui.components.FloatingNavTabItem
+import com.example.ui.components.LiquidGlassBackground
+import com.example.ui.components.LiquidGlassFloatingNavBar
 import com.example.ui.screens.AddApplianceSheet
 import com.example.ui.screens.HelpAndAiSheet
 import com.example.ui.screens.HomeScreen
@@ -193,111 +197,147 @@ fun KuryenTipidApp(
     val editingAppliance: ApplianceItem? = editingApplianceId?.let { id ->
         uiState.appliances.firstOrNull { it.id == id }
     }
+    val activeGeminiApiKey = uiState.customGeminiApiKey.trim().ifEmpty {
+        BuildConfig.GEMINI_API_KEY.trim()
+    }
 
     KuryenTipidTheme(themeMode = uiState.themeMode) {
         val extendedColors = LocalKuryenTipidColors.current
+        val navBarInsetsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val useNavigationRail = maxWidth >= 700.dp
+            // Clearance for detached floating Liquid Glass nav pill (54dp bar + 10dp padding + 20dp vertical margins + nav insets)
+            val floatingNavOverlayPadding = if (useNavigationRail) 0.dp else navBarInsetsBottom + 86.dp
 
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.background,
-                snackbarHost = {
-                    SnackbarHost(hostState = snackbarHostState) { data ->
-                        Snackbar(
-                            snackbarData = data,
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                            actionColor = MaterialTheme.colorScheme.onPrimary,
-                            shape = MaterialTheme.shapes.medium
-                        )
-                    }
-                },
-                topBar = {
-                    Column {
-                        TopAppBar(
-                            colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = MaterialTheme.colorScheme.background,
-                                titleContentColor = MaterialTheme.colorScheme.onBackground
-                            ),
-                            title = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    KuryenTipidBrandMark()
-                                    Text(
-                                        text = stringResource(R.string.app_name),
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        color = MaterialTheme.colorScheme.onBackground,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            },
-                            actions = {
-                                val themeIcon = when (uiState.themeMode) {
-                                    ThemeMode.LIGHT -> Icons.Outlined.LightMode
-                                    ThemeMode.DARK -> Icons.Outlined.DarkMode
-                                    ThemeMode.SYSTEM -> Icons.Outlined.BrightnessAuto
-                                }
+            val floatingNavItems = navTabs.map { tab ->
+                FloatingNavTabItem(
+                    id = tab.destination.name,
+                    label = stringResource(tab.labelRes),
+                    icon = when (val icon = tab.icon) {
+                        is NavTabIcon.Drawable -> FloatingNavIcon.Drawable(icon.selectedRes, icon.unselectedRes)
+                        is NavTabIcon.Vector -> FloatingNavIcon.Vector(icon.selected, icon.unselected)
+                    },
+                    testTag = tab.testTag
+                )
+            }
+            val selectedTabIndex = navTabs.indexOfFirst { it.destination == currentDestination }.coerceAtLeast(0)
 
-                                IconButton(
-                                    onClick = viewModel::cycleThemeMode,
-                                    modifier = Modifier
-                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                        .testTag("theme_toggle_button")
-                                ) {
-                                    Icon(
-                                        imageVector = themeIcon,
-                                        contentDescription = stringResource(R.string.cd_toggle_theme),
-                                        tint = MaterialTheme.colorScheme.onBackground
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = { showHelpAndAi = true },
-                                    modifier = Modifier
-                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                        .testTag("top_help_ai_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
-                                        contentDescription = stringResource(R.string.cd_open_help_ai),
-                                        tint = MaterialTheme.colorScheme.onBackground
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = { showShareSheet = true },
-                                    modifier = Modifier
-                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                        .testTag("top_share_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Share,
-                                        contentDescription = stringResource(R.string.cd_share_summary),
-                                        tint = MaterialTheme.colorScheme.onBackground
-                                    )
-                                }
-                            }
-                        )
-                        HorizontalDivider(thickness = 0.5.dp, color = extendedColors.border)
-                    }
-                },
-                bottomBar = {
-                    if (!useNavigationRail) {
+            LiquidGlassBackground {
+                Scaffold(
+                    containerColor = Color.Transparent,
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                    snackbarHost = {
+                        SnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier.padding(bottom = floatingNavOverlayPadding)
+                        ) { data ->
+                            Snackbar(
+                                snackbarData = data,
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                actionColor = MaterialTheme.colorScheme.onPrimary,
+                                shape = MaterialTheme.shapes.medium
+                            )
+                        }
+                    },
+                    topBar = {
                         Column {
-                            HorizontalDivider(thickness = 0.5.dp, color = extendedColors.border)
-                            NavigationBar(
-                                containerColor = MaterialTheme.colorScheme.surface,
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                tonalElevation = 0.dp,
-                                windowInsets = WindowInsets.navigationBars
+                            TopAppBar(
+                                colors = TopAppBarDefaults.topAppBarColors(
+                                    containerColor = extendedColors.glassDockSurface,
+                                    titleContentColor = MaterialTheme.colorScheme.onBackground
+                                ),
+                                title = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        KuryenTipidBrandMark()
+                                        Text(
+                                            text = stringResource(R.string.app_name),
+                                            style = MaterialTheme.typography.headlineSmall,
+                                            color = MaterialTheme.colorScheme.onBackground,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                },
+                                actions = {
+                                    val themeIcon = when (uiState.themeMode) {
+                                        ThemeMode.LIGHT -> Icons.Outlined.LightMode
+                                        ThemeMode.DARK -> Icons.Outlined.DarkMode
+                                        ThemeMode.SYSTEM -> Icons.Outlined.BrightnessAuto
+                                    }
+
+                                    IconButton(
+                                        onClick = viewModel::cycleThemeMode,
+                                        modifier = Modifier
+                                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                            .testTag("theme_toggle_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = themeIcon,
+                                            contentDescription = stringResource(R.string.cd_toggle_theme),
+                                            tint = MaterialTheme.colorScheme.onBackground
+                                        )
+                                    }
+
+                                    // Dedicated minimalist monochrome Lightning-Spark Orb AI top-bar icon
+                                    IconButton(
+                                        onClick = { showHelpAndAi = true },
+                                        modifier = Modifier
+                                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                            .testTag("top_help_ai_button")
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            border = BorderStroke(1.dp, extendedColors.border),
+                                            modifier = Modifier.size(34.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    painter = painterResource(id = R.drawable.ic_ai_orb),
+                                                    contentDescription = stringResource(R.string.cd_open_help_ai),
+                                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                                    modifier = Modifier.size(19.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    IconButton(
+                                        onClick = { showShareSheet = true },
+                                        modifier = Modifier
+                                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                            .testTag("top_share_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Share,
+                                            contentDescription = stringResource(R.string.cd_share_summary),
+                                            tint = MaterialTheme.colorScheme.onBackground
+                                        )
+                                    }
+                                }
+                            )
+                            HorizontalDivider(thickness = 0.75.dp, color = extendedColors.border)
+                        }
+                    }
+                ) { innerPadding ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    ) {
+                        if (useNavigationRail) {
+                            NavigationRail(
+                                containerColor = extendedColors.glassDockSurface,
+                                contentColor = MaterialTheme.colorScheme.onSurface
                             ) {
                                 navTabs.forEach { tab ->
                                     val selected = currentDestination == tab.destination
-                                    NavigationBarItem(
+                                    NavigationRailItem(
                                         selected = selected,
                                         onClick = { currentDestination = tab.destination },
                                         icon = { NavTabIconView(tab = tab, selected = selected) },
@@ -307,7 +347,7 @@ fun KuryenTipidApp(
                                                 style = MaterialTheme.typography.labelMedium
                                             )
                                         },
-                                        colors = NavigationBarItemDefaults.colors(
+                                        colors = NavigationRailItemDefaults.colors(
                                             selectedIconColor = MaterialTheme.colorScheme.onPrimary,
                                             selectedTextColor = MaterialTheme.colorScheme.onSurface,
                                             indicatorColor = MaterialTheme.colorScheme.primary,
@@ -318,138 +358,121 @@ fun KuryenTipidApp(
                                     )
                                 }
                             }
+                            VerticalDivider(
+                                thickness = 0.75.dp,
+                                color = extendedColors.border,
+                                modifier = Modifier.fillMaxHeight()
+                            )
                         }
-                    }
-                }
-            ) { innerPadding ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                ) {
-                    if (useNavigationRail) {
-                        NavigationRail(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            contentColor = MaterialTheme.colorScheme.onSurface
-                        ) {
-                            navTabs.forEach { tab ->
-                                val selected = currentDestination == tab.destination
-                                NavigationRailItem(
-                                    selected = selected,
-                                    onClick = { currentDestination = tab.destination },
-                                    icon = { NavTabIconView(tab = tab, selected = selected) },
-                                    label = {
-                                        Text(
-                                            text = stringResource(tab.labelRes),
-                                            style = MaterialTheme.typography.labelMedium
-                                        )
-                                    },
-                                    colors = NavigationRailItemDefaults.colors(
-                                        selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                        indicatorColor = MaterialTheme.colorScheme.primary,
-                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    ),
-                                    modifier = Modifier.testTag(tab.testTag)
-                                )
-                            }
-                        }
-                        VerticalDivider(
-                            thickness = 0.5.dp,
-                            color = extendedColors.border,
-                            modifier = Modifier.fillMaxHeight()
-                        )
-                    }
 
-                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                        when (currentDestination) {
-                            AppDestination.HOME -> HomeScreen(
-                                uiState = uiState,
-                                onRatePillClick = { currentDestination = AppDestination.RATES_AND_SPLIT },
-                                onOpenTipidSimulator = { showTipidSimulator = true },
-                                onToggleEnabled = viewModel::toggleApplianceEnabled,
-                                onAdjustHours = viewModel::adjustApplianceHours,
-                                onSetHoursExact = viewModel::setApplianceHoursExact,
-                                onSwipeDelete = { item ->
-                                    val removed = viewModel.deleteAppliance(item.id)
-                                    if (removed != null) {
-                                        coroutineScope.launch {
-                                            snackbarHostState.currentSnackbarData?.dismiss()
-                                            val result = withTimeoutOrNull(4000L) {
-                                                snackbarHostState.showSnackbar(
-                                                    message = "$removedPrefix ${removed.name}",
-                                                    actionLabel = undoLabel,
-                                                    duration = SnackbarDuration.Indefinite
-                                                )
-                                            }
-                                            if (result == SnackbarResult.ActionPerformed) {
-                                                viewModel.undoLastDelete()
-                                            } else {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        ) {
+                            when (currentDestination) {
+                                AppDestination.HOME -> HomeScreen(
+                                    uiState = uiState,
+                                    onRatePillClick = { currentDestination = AppDestination.RATES_AND_SPLIT },
+                                    onOpenTipidSimulator = { showTipidSimulator = true },
+                                    onToggleEnabled = viewModel::toggleApplianceEnabled,
+                                    onAdjustHours = viewModel::adjustApplianceHours,
+                                    onSetHoursExact = viewModel::setApplianceHoursExact,
+                                    onSwipeDelete = { item ->
+                                        val removed = viewModel.deleteAppliance(item.id)
+                                        if (removed != null) {
+                                            coroutineScope.launch {
                                                 snackbarHostState.currentSnackbarData?.dismiss()
+                                                val result = withTimeoutOrNull(4000L) {
+                                                    snackbarHostState.showSnackbar(
+                                                        message = "$removedPrefix ${removed.name}",
+                                                        actionLabel = undoLabel,
+                                                        duration = SnackbarDuration.Indefinite
+                                                    )
+                                                }
+                                                if (result == SnackbarResult.ActionPerformed) {
+                                                    viewModel.undoLastDelete()
+                                                } else {
+                                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                                }
                                             }
                                         }
-                                    }
-                                },
-                                onEditAppliance = { item ->
-                                    scannedPrefillItem = null
-                                    editingApplianceId = item.id
-                                    showApplianceSheet = true
-                                },
-                                onScanWattageClick = {
-                                    showScanner = true
-                                },
-                                onAddApplianceClick = {
-                                    scannedPrefillItem = null
-                                    editingApplianceId = null
-                                    showApplianceSheet = true
-                                },
-                                onRestoreStarterHousehold = viewModel::restoreStarterHousehold
-                            )
+                                    },
+                                    onEditAppliance = { item ->
+                                        scannedPrefillItem = null
+                                        editingApplianceId = item.id
+                                        showApplianceSheet = true
+                                    },
+                                    onScanWattageClick = {
+                                        showScanner = true
+                                    },
+                                    onAddApplianceClick = {
+                                        scannedPrefillItem = null
+                                        editingApplianceId = null
+                                        showApplianceSheet = true
+                                    },
+                                    onRestoreStarterHousehold = viewModel::restoreStarterHousehold,
+                                    bottomOverlayPadding = floatingNavOverlayPadding
+                                )
 
-                            AppDestination.RATES_AND_SPLIT -> RatesAndSplitScreen(
-                                uiState = uiState,
-                                onSelectUtilityPreset = viewModel::selectUtilityPreset,
-                                onRateInputChange = viewModel::updateRateInput,
-                                onApplyTrueRate = { lastBill, lastKwh ->
-                                    viewModel.applyTrueRate(lastBill, lastKwh)
-                                },
-                                onDismissTrueRateCoach = viewModel::dismissTrueRateCoach,
-                                onToggleStandbyLoad = viewModel::toggleStandbyLoad,
-                                onSelectDiscount = viewModel::setDiscountType,
-                                onSplitModeChange = viewModel::setSplitMode,
-                                onAdjustEvenSplitCount = viewModel::adjustEvenSplitCount,
-                                onAddMember = viewModel::addMember,
-                                onRemoveMember = viewModel::removeMember,
-                                onAssignAppliance = viewModel::assignApplianceToMember,
-                                onOpenShareSheet = { showShareSheet = true },
-                                onBackToHome = { currentDestination = AppDestination.HOME }
-                            )
+                                AppDestination.RATES_AND_SPLIT -> RatesAndSplitScreen(
+                                    uiState = uiState,
+                                    onSelectUtilityPreset = viewModel::selectUtilityPreset,
+                                    onRateInputChange = viewModel::updateRateInput,
+                                    onApplyTrueRate = { lastBill, lastKwh ->
+                                        viewModel.applyTrueRate(lastBill, lastKwh)
+                                    },
+                                    onDismissTrueRateCoach = viewModel::dismissTrueRateCoach,
+                                    onToggleStandbyLoad = viewModel::toggleStandbyLoad,
+                                    onSelectDiscount = viewModel::setDiscountType,
+                                    onSplitModeChange = viewModel::setSplitMode,
+                                    onAdjustEvenSplitCount = viewModel::adjustEvenSplitCount,
+                                    onAddMember = viewModel::addMember,
+                                    onRemoveMember = viewModel::removeMember,
+                                    onAssignAppliance = viewModel::assignApplianceToMember,
+                                    onOpenShareSheet = { showShareSheet = true },
+                                    onBackToHome = { currentDestination = AppDestination.HOME },
+                                    bottomOverlayPadding = floatingNavOverlayPadding
+                                )
 
-                            AppDestination.METER_CHECK -> MeterCheckScreen(
-                                uiState = uiState,
-                                onModeChange = viewModel::setMeterCheckMode,
-                                onPreviousChange = viewModel::updateMeterPrevious,
-                                onCurrentChange = viewModel::updateMeterCurrent,
-                                onConfirmRollover = viewModel::confirmMeterRollover,
-                                onSwitchToMonthlyPrefilled = viewModel::switchToMonthlyComparisonPrefilled,
-                                onLastMonthChange = viewModel::updateLastMonthKwh,
-                                onThisMonthChange = viewModel::updateThisMonthKwh,
-                                onAdjustBillingDays = viewModel::adjustMeterBillingDays,
-                                onSaveToHistory = { viewModel.saveCurrentMeterCheckToHistory() },
-                                onDeleteHistoryEntry = viewModel::deleteMeterHistoryEntry,
-                                onCalibrateStandby = { recommended ->
-                                    viewModel.calibrateStandbyFromVariance(recommended)
-                                    coroutineScope.launch {
-                                        snackbarHostState.currentSnackbarData?.dismiss()
-                                        snackbarHostState.showSnackbar(
-                                            message = "Standby load calibrated to ${recommended.toInt()} kWh/mo",
-                                            duration = SnackbarDuration.Short
-                                        )
-                                    }
-                                },
-                                onBackToHome = { currentDestination = AppDestination.HOME }
-                            )
+                                AppDestination.METER_CHECK -> MeterCheckScreen(
+                                    uiState = uiState,
+                                    onModeChange = viewModel::setMeterCheckMode,
+                                    onPreviousChange = viewModel::updateMeterPrevious,
+                                    onCurrentChange = viewModel::updateMeterCurrent,
+                                    onConfirmRollover = viewModel::confirmMeterRollover,
+                                    onSwitchToMonthlyPrefilled = viewModel::switchToMonthlyComparisonPrefilled,
+                                    onLastMonthChange = viewModel::updateLastMonthKwh,
+                                    onThisMonthChange = viewModel::updateThisMonthKwh,
+                                    onAdjustBillingDays = viewModel::adjustMeterBillingDays,
+                                    onSaveToHistory = { viewModel.saveCurrentMeterCheckToHistory() },
+                                    onDeleteHistoryEntry = viewModel::deleteMeterHistoryEntry,
+                                    onCalibrateStandby = { recommended ->
+                                        viewModel.calibrateStandbyFromVariance(recommended)
+                                        coroutineScope.launch {
+                                            snackbarHostState.currentSnackbarData?.dismiss()
+                                            snackbarHostState.showSnackbar(
+                                                message = "Standby load calibrated to ${recommended.toInt()} kWh/mo",
+                                                duration = SnackbarDuration.Short
+                                            )
+                                        }
+                                    },
+                                    onBackToHome = { currentDestination = AppDestination.HOME },
+                                    bottomOverlayPadding = floatingNavOverlayPadding
+                                )
+                            }
+
+                            // Detached floating iOS 27 Liquid Glass pill dock with sliding capsule
+                            if (!useNavigationRail) {
+                                LiquidGlassFloatingNavBar(
+                                    items = floatingNavItems,
+                                    selectedIndex = selectedTabIndex,
+                                    onSelect = { index ->
+                                        currentDestination = navTabs[index].destination
+                                    },
+                                    modifier = Modifier.align(Alignment.BottomCenter)
+                                )
+                            }
                         }
                     }
                 }
@@ -457,6 +480,7 @@ fun KuryenTipidApp(
 
             if (showScanner) {
                 WattageScannerScreen(
+                    activeGeminiApiKey = activeGeminiApiKey,
                     onClose = { showScanner = false },
                     onConfirmedCandidate = { candidateItem ->
                         showScanner = false
@@ -577,9 +601,9 @@ fun KuryenTipidApp(
 @Composable
 private fun KuryenTipidBrandMark() {
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.size(32.dp)
+        modifier = Modifier.size(34.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(

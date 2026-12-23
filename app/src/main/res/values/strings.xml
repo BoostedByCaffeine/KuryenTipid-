@@ -156,6 +156,10 @@
     <string name="scanner_badge_model_lookup">Model Lookup</string>
     <string name="scanner_badge_guided">Guided Estimate</string>
     <string name="scanner_badge_quick_pick">Quick Pick</string>
+    <string name="scanner_badge_ai_vision">AI Vision</string>
+    <string name="scanner_snap_hd_ocr">HD Scan</string>
+    <string name="scanner_snap_ai_vision">AI Vision Snap</string>
+    <string name="scanner_tap_focus_hint">Tap viewfinder to focus • Use 2×/3× for small labels</string>
     <string name="scanner_add_to_estimator">Continue to Estimator</string>
     <string name="scanner_rescan">Scan Again</string>
     <string name="no_sticker_sheet_title">Estimate by Appliance Type</string>
@@ -170,8 +174,9 @@
     <string name="share_empty_bill_notice">Add or turn on at least one appliance with daily usage before sharing your bill breakdown.</string>
 
     <!-- Help, Ask AI, Onboarding & Premium UX -->
-    <string name="cd_open_help_ai">Help and Ask AI</string>
-    <string name="help_ai_title">Help &amp; Ask AI</string>
+    <string name="cd_open_help_ai">Ask KuryenTipid AI and Help</string>
+    <string name="ai_avatar_cd">KuryenTipid AI assistant</string>
+    <string name="help_ai_title">KuryenTipid AI &amp; Help</string>
     <string name="help_tab_ask_ai">Ask AI</string>
     <string name="help_tab_faq">Offline FAQ</string>
     <string name="help_search_faq_hint">Search guides &amp; billing tips…</string>

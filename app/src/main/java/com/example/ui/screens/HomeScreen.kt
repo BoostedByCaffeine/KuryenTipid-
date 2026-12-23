@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
@@ -39,6 +41,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -46,6 +51,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.ApplianceItem
@@ -71,6 +77,7 @@ fun HomeScreen(
     onScanWattageClick: () -> Unit,
     onAddApplianceClick: () -> Unit,
     onRestoreStarterHousehold: () -> Unit,
+    bottomOverlayPadding: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val extendedColors = LocalKuryenTipidColors.current
@@ -79,25 +86,26 @@ fun HomeScreen(
     val sharedLabel = stringResource(R.string.badge_shared)
 
     var manualHoursTarget by remember { mutableStateOf<ApplianceItem?>(null) }
+    val rimBrush = remember(extendedColors.glassRimTop, extendedColors.glassRimBottom) {
+        Brush.verticalGradient(listOf(extendedColors.glassRimTop, extendedColors.glassRimBottom))
+    }
 
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 640.dp)
         ) {
             LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
                     top = 12.dp,
-                    bottom = 16.dp
+                    bottom = bottomOverlayPadding + 92.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -261,30 +269,47 @@ fun HomeScreen(
                 }
             }
 
-            // Side-by-side one-handed bottom action dock: Scan Wattage + Add Appliance
-            Surface(
-                color = MaterialTheme.colorScheme.background
+            // Floating iOS 27 Liquid Glass action capsule dock: Scan Wattage + Add Appliance
+            val actionDockShape = RoundedCornerShape(26.dp)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = bottomOverlayPadding + 8.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        .shadow(
+                            elevation = if (extendedColors.isDark) 10.dp else 12.dp,
+                            shape = actionDockShape,
+                            ambientColor = Color(0x22000000),
+                            spotColor = Color(0x2B000000),
+                            clip = false
+                        )
+                        .clip(actionDockShape)
+                        .background(extendedColors.glassDockSurface)
+                        .border(BorderStroke(1.dp, rimBrush), actionDockShape)
+                        .padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Surface(
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onScanWattageClick()
                         },
-                        shape = MaterialTheme.shapes.medium, // 18.dp
-                        color = MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(18.dp),
+                        color = extendedColors.segmentedTrack,
                         modifier = Modifier
                             .weight(1f)
-                            .height(56.dp)
+                            .height(52.dp)
                             .testTag("scan_wattage_button")
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
@@ -310,14 +335,14 @@ fun HomeScreen(
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onAddApplianceClick()
                         },
-                        shape = MaterialTheme.shapes.medium, // 18.dp
+                        shape = RoundedCornerShape(18.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
                         modifier = Modifier
                             .weight(1.1f)
-                            .height(56.dp)
+                            .height(52.dp)
                             .testTag("add_appliance_button")
                     ) {
                         Icon(

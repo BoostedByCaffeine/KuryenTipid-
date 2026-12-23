@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.MeterCheckMode
@@ -78,6 +79,7 @@ fun MeterCheckScreen(
     onDeleteHistoryEntry: (String) -> Unit,
     onCalibrateStandby: (Double) -> Unit,
     onBackToHome: () -> Unit,
+    bottomOverlayPadding: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBackToHome)
@@ -94,7 +96,12 @@ fun MeterCheckScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 640.dp),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 16.dp,
+                bottom = 16.dp + bottomOverlayPadding
+            ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item(key = "meter_form") {

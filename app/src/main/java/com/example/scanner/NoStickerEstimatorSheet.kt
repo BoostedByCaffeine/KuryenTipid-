@@ -11,14 +11,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -33,12 +38,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.ApplianceIcon
+import com.example.data.AppliancePresets
 import com.example.data.PowerProfile
 import com.example.ui.Formatters
 import com.example.ui.components.ChunkyElevatedCard
@@ -46,6 +54,7 @@ import com.example.ui.components.ChunkySegmentedControl
 import com.example.ui.components.bouncingClickable
 
 private enum class EstimatorCategory(val label: String) {
+    CATALOG("All 24"),
     LIGHTING("Lights"),
     CEILING_FAN("Fans"),
     WATER_HEATER("Heater"),
@@ -61,22 +70,23 @@ fun NoStickerEstimatorSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val haptics = LocalHapticFeedback.current
 
-    var category by remember { mutableStateOf(EstimatorCategory.LIGHTING) }
+    var category by remember { mutableStateOf(EstimatorCategory.CATALOG) }
+    var catalogQuery by remember { mutableStateOf("") }
 
     // Lighting state
-    var lightTypeIndex by remember { mutableIntStateOf(0) } // 0=LED Bulb, 1=LED Tube, 2=Fluorescent
-    var lightSizeIndex by remember { mutableIntStateOf(1) } // 0=Small, 1=Standard, 2=Bright, 3=Long Tube
+    var lightTypeIndex by remember { mutableIntStateOf(0) }
+    var lightSizeIndex by remember { mutableIntStateOf(1) }
 
     // Ceiling/Exhaust Fan state
-    var fanSizeIndex by remember { mutableIntStateOf(1) } // 0=36-42", 1=48-52", 2=Exhaust
-    var fanMotorIndex by remember { mutableIntStateOf(0) } // 0=Standard AC, 1=DC Inverter
+    var fanSizeIndex by remember { mutableIntStateOf(1) }
+    var fanMotorIndex by remember { mutableIntStateOf(0) }
 
     // Water Heater state
-    var heaterTypeIndex by remember { mutableIntStateOf(0) } // 0=Single-Point, 1=Multi-Point, 2=Storage
+    var heaterTypeIndex by remember { mutableIntStateOf(0) }
 
     // Split AC state
-    var acHpIndex by remember { mutableIntStateOf(1) } // 0=0.75, 1=1.0, 2=1.5, 3=2.0, 4=2.5
-    var acInverterIndex by remember { mutableIntStateOf(0) } // 0=Inverter, 1=Non-Inverter
+    var acHpIndex by remember { mutableIntStateOf(1) }
+    var acInverterIndex by remember { mutableIntStateOf(0) }
 
     val candidate = remember(
         category,
@@ -135,173 +145,270 @@ fun NoStickerEstimatorSheet(
                 optionTestTags = EstimatorCategory.entries.map { "guided_category_${it.name.lowercase()}" }
             )
 
-            ChunkyElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    when (category) {
-                        EstimatorCategory.LIGHTING -> {
-                            Text(
-                                text = "Fixture Type",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            ChunkySegmentedControl(
-                                options = listOf("LED Bulb", "LED Tube", "Fluorescent"),
-                                selectedIndex = lightTypeIndex,
-                                onSelect = { lightTypeIndex = it },
-                                optionTestTags = listOf("guided_light_bulb", "guided_light_tube", "guided_light_fl")
-                            )
-
-                            Text(
-                                text = "Brightness / Size",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            val sizeLabels = listOf(
-                                "Warm / Small\n(5–7W)",
-                                "Room Std\n(9–12W)",
-                                "Bright\n(15–18W)",
-                                "Long Tube\n(18–36W)"
-                            )
-                            UniformOptionGrid(
-                                options = sizeLabels,
-                                selectedIndex = lightSizeIndex,
-                                onSelect = { lightSizeIndex = it }
-                            )
-                        }
-
-                        EstimatorCategory.CEILING_FAN -> {
-                            Text(
-                                text = "Blade Span / Type",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            ChunkySegmentedControl(
-                                options = listOf("36\"–42\"", "48\"–52\"", "Exhaust"),
-                                selectedIndex = fanSizeIndex,
-                                onSelect = { fanSizeIndex = it },
-                                optionTestTags = listOf("guided_fan_42", "guided_fan_52", "guided_fan_exhaust")
-                            )
-
-                            Text(
-                                text = "Motor Type",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            ChunkySegmentedControl(
-                                options = listOf("Standard AC (65–75W)", "DC Inverter (25–35W)"),
-                                selectedIndex = fanMotorIndex,
-                                onSelect = { fanMotorIndex = it },
-                                optionTestTags = listOf("guided_fan_ac", "guided_fan_dc")
-                            )
-                        }
-
-                        EstimatorCategory.WATER_HEATER -> {
-                            Text(
-                                text = "Water Heater Style",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            val heaterLabels = listOf(
-                                "Single-Point Shower\n3,500W • Minutes mode",
-                                "Multi-Point Shower\n4,500–5,500W • Minutes mode",
-                                "Storage Tank\n1,500W • Thermostat"
-                            )
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                heaterLabels.forEachIndexed { idx, label ->
-                                    SelectableOptionCard(
-                                        label = label,
-                                        selected = heaterTypeIndex == idx,
-                                        onClick = { heaterTypeIndex = idx },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                            }
-                        }
-
-                        EstimatorCategory.SPLIT_AC -> {
-                            Text(
-                                text = "Horsepower Capacity",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            val hpLabels = listOf("0.75 HP", "1.0 HP", "1.5 HP", "2.0 HP", "2.5 HP")
-                            UniformOptionGrid(
-                                options = hpLabels,
-                                selectedIndex = acHpIndex,
-                                onSelect = { acHpIndex = it }
-                            )
-
-                            Text(
-                                text = "Compressor Type",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            ChunkySegmentedControl(
-                                options = listOf("Inverter", "Non-Inverter"),
-                                selectedIndex = acInverterIndex,
-                                onSelect = { acInverterIndex = it },
-                                optionTestTags = listOf("guided_ac_inv", "guided_ac_noninv")
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Live estimated summary card
-            ChunkyElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Row(
+            if (category == EstimatorCategory.CATALOG) {
+                OutlinedTextField(
+                    value = catalogQuery,
+                    onValueChange = { catalogQuery = it },
+                    placeholder = { Text("Search rice cooker, air fryer, videoke, heater…") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = null
+                        )
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        .testTag("guided_catalog_search")
+                )
+
+                val filteredPresets = remember(catalogQuery) {
+                    val q = catalogQuery.trim().lowercase()
+                    if (q.isEmpty()) AppliancePresets.applianceCatalog
+                    else AppliancePresets.applianceCatalog.filter { it.name.lowercase().contains(q) }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    filteredPresets.chunked(2).forEach { rowPresets ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            rowPresets.forEach { preset ->
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .defaultMinSize(minHeight = 68.dp)
+                                        .bouncingClickable {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            onSelectCandidate(
+                                                ScanConfirmationCandidate(
+                                                    suggestedName = preset.name,
+                                                    watts = preset.defaultWatts,
+                                                    sourceType = ScanSourceType.GUIDED_ESTIMATE,
+                                                    rawMatch = "PH Appliance Catalog",
+                                                    iconKey = preset.icon.key,
+                                                    supportsInverter = true,
+                                                    isInverterDefault = preset.isInverter,
+                                                    suggestedProfile = preset.powerProfile,
+                                                    defaultHoursPerDay = preset.defaultHoursPerDay,
+                                                    prefersMinutesInput = preset.prefersMinutesInput
+                                                )
+                                            )
+                                        }
+                                        .testTag("guided_preset_${preset.name}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(id = preset.icon.drawableRes),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = preset.name,
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = Formatters.watts(preset.defaultWatts),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (rowPresets.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            } else {
+                ChunkyElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        when (category) {
+                            EstimatorCategory.LIGHTING -> {
+                                Text(
+                                    text = "Fixture Type",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                ChunkySegmentedControl(
+                                    options = listOf("LED Bulb", "LED Tube", "Fluorescent"),
+                                    selectedIndex = lightTypeIndex,
+                                    onSelect = { lightTypeIndex = it },
+                                    optionTestTags = listOf("guided_light_bulb", "guided_light_tube", "guided_light_fl")
+                                )
+
+                                Text(
+                                    text = "Brightness / Size",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                val sizeLabels = listOf(
+                                    "Warm / Small\n(5–7W)",
+                                    "Room Std\n(9–12W)",
+                                    "Bright\n(15–18W)",
+                                    "Long Tube\n(18–36W)"
+                                )
+                                UniformOptionGrid(
+                                    options = sizeLabels,
+                                    selectedIndex = lightSizeIndex,
+                                    onSelect = { lightSizeIndex = it }
+                                )
+                            }
+
+                            EstimatorCategory.CEILING_FAN -> {
+                                Text(
+                                    text = "Blade Span / Type",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                ChunkySegmentedControl(
+                                    options = listOf("36\"–42\"", "48\"–52\"", "Exhaust"),
+                                    selectedIndex = fanSizeIndex,
+                                    onSelect = { fanSizeIndex = it },
+                                    optionTestTags = listOf("guided_fan_42", "guided_fan_52", "guided_fan_exhaust")
+                                )
+
+                                Text(
+                                    text = "Motor Type",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                ChunkySegmentedControl(
+                                    options = listOf("Standard AC (65–75W)", "DC Inverter (25–35W)"),
+                                    selectedIndex = fanMotorIndex,
+                                    onSelect = { fanMotorIndex = it },
+                                    optionTestTags = listOf("guided_fan_ac", "guided_fan_dc")
+                                )
+                            }
+
+                            EstimatorCategory.WATER_HEATER -> {
+                                Text(
+                                    text = "Water Heater Style",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                val heaterLabels = listOf(
+                                    "Single-Point Shower\n3,500W • Minutes mode",
+                                    "Multi-Point Shower\n4,500–5,500W • Minutes mode",
+                                    "Storage Tank\n1,500W • Thermostat"
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    heaterLabels.forEachIndexed { idx, label ->
+                                        SelectableOptionCard(
+                                            label = label,
+                                            selected = heaterTypeIndex == idx,
+                                            onClick = { heaterTypeIndex = idx },
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                }
+                            }
+
+                            EstimatorCategory.SPLIT_AC -> {
+                                Text(
+                                    text = "Horsepower Capacity",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                val hpLabels = listOf("0.75 HP", "1.0 HP", "1.5 HP", "2.0 HP", "2.5 HP")
+                                UniformOptionGrid(
+                                    options = hpLabels,
+                                    selectedIndex = acHpIndex,
+                                    onSelect = { acHpIndex = it }
+                                )
+
+                                Text(
+                                    text = "Compressor Type",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                ChunkySegmentedControl(
+                                    options = listOf("Inverter", "Non-Inverter"),
+                                    selectedIndex = acInverterIndex,
+                                    onSelect = { acInverterIndex = it },
+                                    optionTestTags = listOf("guided_ac_inv", "guided_ac_noninv")
+                                )
+                            }
+
+                            EstimatorCategory.CATALOG -> Unit
+                        }
+                    }
+                }
+
+                // Live estimated summary card
+                ChunkyElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = candidate.suggestedName,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (candidate.prefersMinutesInput) {
+                                    "Opens in Minutes mode • ${candidate.rawMatch}"
+                                } else {
+                                    candidate.rawMatch
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Text(
-                            text = candidate.suggestedName,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            text = Formatters.watts(candidate.watts),
+                            style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        Text(
-                            text = if (candidate.prefersMinutesInput) {
-                                "Opens in Minutes mode • ${candidate.rawMatch}"
-                            } else {
-                                candidate.rawMatch
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
+                }
+
+                Button(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onSelectCandidate(candidate)
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .testTag("guided_apply_estimate_button")
+                ) {
                     Text(
-                        text = Formatters.watts(candidate.watts),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        text = "Use ${Formatters.watts(candidate.watts)} Estimate",
+                        style = MaterialTheme.typography.labelLarge
                     )
                 }
-            }
-
-            Button(
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onSelectCandidate(candidate)
-                },
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .testTag("guided_apply_estimate_button")
-            ) {
-                Text(
-                    text = "Use ${Formatters.watts(candidate.watts)} Estimate",
-                    style = MaterialTheme.typography.labelLarge
-                )
             }
         }
     }
@@ -386,7 +493,7 @@ private fun buildGuidedCandidate(
     acInverterIndex: Int
 ): ScanConfirmationCandidate {
     return when (category) {
-        EstimatorCategory.LIGHTING -> {
+        EstimatorCategory.LIGHTING, EstimatorCategory.CATALOG -> {
             val baseWatts = when (lightTypeIndex) {
                 0 -> when (lightSizeIndex) {
                     0 -> 6.0
@@ -455,7 +562,7 @@ private fun buildGuidedCandidate(
         EstimatorCategory.WATER_HEATER -> {
             when (heaterTypeIndex) {
                 0 -> ScanConfirmationCandidate(
-                    suggestedName = "Single-Point Shower Heater",
+                    suggestedName = "Instant Shower Water Heater",
                     watts = 3500.0,
                     sourceType = ScanSourceType.GUIDED_ESTIMATE,
                     rawMatch = "Instant shower heater",

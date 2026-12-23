@@ -1,0 +1,20 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Minimalist Monochrome Lightning-Spark Orb -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.9"
+        android:pathData="M12,2.4C6.7,2.4 2.4,6.7 2.4,12C2.4,17.3 6.7,21.6 12,21.6C17.3,21.6 21.6,17.3 21.6,12C21.6,6.7 17.3,2.4 12,2.4Z" />
+    <!-- Chunky centered lightning-spark silhouette -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M13.3,5.8L7.9,12.5C7.6,12.9 7.9,13.4 8.4,13.4H11.4L10.6,18.1C10.5,18.7 11.2,19.0 11.6,18.5L16.2,11.9C16.5,11.5 16.2,11.0 15.7,11.0H12.8L14.2,6.4C14.3,5.8 13.7,5.4 13.3,5.8Z" />
+    <!-- Crisp spark dot accent -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M17.2,6.8m-1.15,0a1.15,1.15 0,1 1,2.3 0a1.15,1.15 0,1 1,-2.3 0" />
+</vector>
